@@ -10,13 +10,86 @@ import React, {
 } from 'react';
 import { UserSettings, DEFAULT_USER_SETTINGS } from '@brewlog/core';
 import { resolveTheme } from '@brewlog/ui';
-import { mapDbToUserSettings, mapUserSettingsToDb } from '@brewlog/supabase';
+import {
+  mapDbToUserSettings,
+  mapUserSettingsToDb,
+  subscribeToUserSettings,
+  areSyncedSettingsEqual,
+  serializeSyncedSettings,
+} from '@brewlog/supabase';
 import { useAuth } from '../auth/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { captureSyncError } from '../../lib/sentry';
 
 export const WEB_SETTINGS_STORAGE_KEY = 'brewlog_settings_cache';
 export const SETTINGS_STORAGE_KEY = WEB_SETTINGS_STORAGE_KEY;
+
+const ECHO_SUPPRESSION_TTL_MS = 5000;
+
+interface PendingEchoEntry {
+  count: number;
+  expiresAt: number;
+}
+
+function pruneExpiredEchoes(
+  pendingEchoes: Map<string, PendingEchoEntry>,
+  now: number = Date.now()
+): void {
+  for (const [key, entry] of pendingEchoes.entries()) {
+    if (entry.expiresAt <= now) {
+      pendingEchoes.delete(key);
+    }
+  }
+}
+
+function recordPendingEcho(
+  pendingEchoes: Map<string, PendingEchoEntry>,
+  settings: UserSettings
+): string {
+  const now = Date.now();
+  pruneExpiredEchoes(pendingEchoes, now);
+  const key = serializeSyncedSettings(settings);
+  const existing = pendingEchoes.get(key);
+  pendingEchoes.set(key, {
+    count: (existing?.count ?? 0) + 1,
+    expiresAt: now + ECHO_SUPPRESSION_TTL_MS,
+  });
+  return key;
+}
+
+function consumePendingEcho(
+  pendingEchoes: Map<string, PendingEchoEntry>,
+  settings: UserSettings
+): boolean {
+  const now = Date.now();
+  pruneExpiredEchoes(pendingEchoes, now);
+  const key = serializeSyncedSettings(settings);
+  const existing = pendingEchoes.get(key);
+  if (!existing) {
+    return false;
+  }
+  if (existing.count <= 1) {
+    pendingEchoes.delete(key);
+  } else {
+    pendingEchoes.set(key, { ...existing, count: existing.count - 1 });
+  }
+  return true;
+}
+
+function releasePendingEcho(
+  pendingEchoes: Map<string, PendingEchoEntry>,
+  key: string
+): void {
+  const existing = pendingEchoes.get(key);
+  if (!existing) {
+    return;
+  }
+  if (existing.count <= 1) {
+    pendingEchoes.delete(key);
+  } else {
+    pendingEchoes.set(key, { ...existing, count: existing.count - 1 });
+  }
+}
 
 export interface SettingsContextValue {
   settings: UserSettings;
@@ -55,11 +128,13 @@ function persistCachedSettings(settings: UserSettings): void {
 
 export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { user } = useAuth();
+  const userId = user?.id ?? null;
   const [settings, setSettings] = useState<UserSettings>(() => {
     return loadCachedSettings() ?? DEFAULT_USER_SETTINGS;
   });
   const [loading, setLoading] = useState<boolean>(true);
   const settingsRef = useRef<UserSettings>(settings);
+  const pendingEchoesRef = useRef<Map<string, PendingEchoEntry>>(new Map());
 
   useEffect(() => {
     settingsRef.current = settings;
@@ -95,14 +170,15 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
     let isMounted = true;
 
     const initSettings = async () => {
-      let current = loadCachedSettings() ?? settingsRef.current;
+      const current = loadCachedSettings() ?? settingsRef.current;
 
       if (isMounted) {
+        settingsRef.current = current;
         setSettings(current);
         setLoading(false);
       }
 
-      if (!supabase || !user) {
+      if (!supabase || !userId) {
         return;
       }
 
@@ -110,7 +186,7 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
         const { data, error } = await supabase
           .from('user_settings')
           .select('*')
-          .eq('user_id', user.id)
+          .eq('user_id', userId)
           .maybeSingle();
 
         if (!isMounted) return;
@@ -123,14 +199,17 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
           const merged: UserSettings = {
             ...current,
             ...remoteSettings,
-            theme: current.theme ?? 'system',
+            theme: settingsRef.current.theme ?? current.theme ?? 'system',
           };
+          settingsRef.current = merged;
           setSettings(merged);
           persistCachedSettings(merged);
         } else if (!data) {
-          const payload = mapUserSettingsToDb(current, user.id);
+          const echoKey = recordPendingEcho(pendingEchoesRef.current, current);
+          const payload = mapUserSettingsToDb(current, userId);
           const { error: upsertError } = await supabase.from('user_settings').upsert(payload);
           if (upsertError) {
+            releasePendingEcho(pendingEchoesRef.current, echoKey);
             console.error('Failed to sync settings to Supabase:', upsertError);
             captureSyncError('settings', 'insert', upsertError);
           }
@@ -146,7 +225,60 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
     return () => {
       isMounted = false;
     };
-  }, [user]);
+  }, [userId]);
+
+  useEffect(() => {
+    if (!supabase || !userId) {
+      return;
+    }
+
+    return subscribeToUserSettings(
+      supabase,
+      userId,
+      (remoteSettings) => {
+        if (consumePendingEcho(pendingEchoesRef.current, remoteSettings)) {
+          return;
+        }
+        if (areSyncedSettingsEqual(remoteSettings, settingsRef.current)) {
+          return;
+        }
+        const merged: UserSettings = {
+          ...remoteSettings,
+          theme: settingsRef.current.theme ?? 'system',
+        };
+        settingsRef.current = merged;
+        setSettings(merged);
+        persistCachedSettings(merged);
+      },
+      (err) => {
+        console.error('Settings realtime subscription error:', err);
+        captureSyncError('settings', 'fetch', err);
+      }
+    );
+  }, [userId]);
+
+  const syncSettingsToCloud = useCallback(
+    async (nextSettings: UserSettings, failureLabel: string) => {
+      if (!supabase || !userId) {
+        return;
+      }
+      const echoKey = recordPendingEcho(pendingEchoesRef.current, nextSettings);
+      try {
+        const payload = mapUserSettingsToDb(nextSettings, userId);
+        const { error } = await supabase.from('user_settings').upsert(payload);
+        if (error) {
+          releasePendingEcho(pendingEchoesRef.current, echoKey);
+          console.error('Failed to sync settings to Supabase:', error);
+          captureSyncError('settings', 'update', error);
+        }
+      } catch (err) {
+        releasePendingEcho(pendingEchoesRef.current, echoKey);
+        console.error(failureLabel, err);
+        captureSyncError('settings', 'update', err);
+      }
+    },
+    [userId]
+  );
 
   const updateSettings = useCallback(
     async (updates: Partial<UserSettings>) => {
@@ -158,21 +290,9 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
       setSettings(nextSettings);
       persistCachedSettings(nextSettings);
 
-      if (supabase && user) {
-        try {
-          const payload = mapUserSettingsToDb(nextSettings, user.id);
-          const { error } = await supabase.from('user_settings').upsert(payload);
-          if (error) {
-            console.error('Failed to sync settings to Supabase:', error);
-            captureSyncError('settings', 'update', error);
-          }
-        } catch (err) {
-          console.error('Failed to sync updated settings to Supabase:', err);
-          captureSyncError('settings', 'update', err);
-        }
-      }
+      await syncSettingsToCloud(nextSettings, 'Failed to sync updated settings to Supabase:');
     },
-    [user]
+    [syncSettingsToCloud]
   );
 
   const resetToDefaults = useCallback(async () => {
@@ -181,20 +301,8 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
     setSettings(nextSettings);
     persistCachedSettings(nextSettings);
 
-    if (supabase && user) {
-      try {
-        const payload = mapUserSettingsToDb(nextSettings, user.id);
-        const { error } = await supabase.from('user_settings').upsert(payload);
-        if (error) {
-          console.error('Failed to sync settings to Supabase:', error);
-          captureSyncError('settings', 'update', error);
-        }
-      } catch (err) {
-        console.error('Failed to sync reset settings to Supabase:', err);
-        captureSyncError('settings', 'update', err);
-      }
-    }
-  }, [user]);
+    await syncSettingsToCloud(nextSettings, 'Failed to sync reset settings to Supabase:');
+  }, [syncSettingsToCloud]);
 
   const value = useMemo<SettingsContextValue>(
     () => ({
