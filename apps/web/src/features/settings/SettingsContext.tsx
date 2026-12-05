@@ -165,10 +165,15 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
       return;
     }
 
-    return subscribeToUserSettings(
+    let isActive = true;
+
+    const unsubscribe = subscribeToUserSettings(
       supabase,
       userId,
       (remoteSettings) => {
+        if (!isActive) {
+          return;
+        }
         if (echoGuardRef.current.consume(remoteSettings)) {
           return;
         }
@@ -184,10 +189,19 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
         persistCachedSettings(merged);
       },
       (err) => {
+        if (!isActive) {
+          return;
+        }
         console.error('Settings realtime subscription error:', err);
         captureSyncError('settings', 'fetch', err);
       }
     );
+
+    return () => {
+      isActive = false;
+      echoGuardRef.current = createSettingsEchoGuard();
+      unsubscribe();
+    };
   }, [userId]);
 
   const syncSettingsToCloud = useCallback(

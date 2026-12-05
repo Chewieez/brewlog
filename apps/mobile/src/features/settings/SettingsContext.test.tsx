@@ -624,4 +624,119 @@ describe('SettingsContext (Mobile)', () => {
     expect(result.current.settings).toEqual(DEFAULT_USER_SETTINGS);
     consoleErrorSpy.mockRestore();
   });
+
+  it('ignores late realtime callbacks and errors after sign-out cleanup', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const authValue = {
+      user: { id: 'mobile-user-a' } as any,
+      session: null,
+      loading: false,
+      isConfigured: true,
+      signInWithEmail: vi.fn(),
+      signUpWithEmail: vi.fn(),
+      resetPasswordForEmail: vi.fn(),
+      signOut: vi.fn(),
+    };
+    vi.mocked(useAuth).mockReturnValue(authValue);
+
+    const { result, rerender } = renderHook(() => useSettings(), {
+      wrapper: ({ children }) => <SettingsProvider>{children}</SettingsProvider>,
+    });
+
+    await waitFor(() => expect(realtimeHandlers['postgres_changes:UPDATE']).toBeDefined());
+    const staleUpdate = realtimeHandlers['postgres_changes:UPDATE'];
+    const staleStatus = realtimeStatusCallback;
+
+    vi.mocked(useAuth).mockReturnValue({ ...authValue, user: null });
+    rerender();
+    await waitFor(() => expect(mockRemoveChannel).toHaveBeenCalledTimes(1));
+
+    const setItemSpy = vi.spyOn(AsyncStorage, 'setItem');
+    setItemSpy.mockClear();
+
+    act(() => {
+      staleUpdate({
+        new: {
+          user_id: 'mobile-user-a',
+          weight_unit: 'imperial',
+          temperature_unit: 'fahrenheit',
+          default_timer_mode: 'recipe',
+          date_format: 'YYYY-MM-DD',
+          created_at: '2026-12-05T00:00:00Z',
+          updated_at: '2026-12-05T00:01:00Z',
+        },
+      });
+      staleStatus?.('CHANNEL_ERROR', new Error('Late socket error'));
+    });
+
+    expect(result.current.settings).toEqual(DEFAULT_USER_SETTINGS);
+    expect(setItemSpy).not.toHaveBeenCalled();
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+    setItemSpy.mockRestore();
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('clears pending echo guard across account switches so matching remote updates for the new user are applied', async () => {
+    mockMaybeSingle
+      .mockResolvedValueOnce({ data: null, error: null })
+      .mockResolvedValueOnce({
+        data: {
+          user_id: 'mobile-user-b',
+          weight_unit: 'metric',
+          temperature_unit: 'celsius',
+          default_timer_mode: 'free_brew',
+          date_format: 'locale',
+          created_at: '2026-12-05T00:00:00Z',
+          updated_at: '2026-12-05T00:00:00Z',
+        },
+        error: null,
+      });
+
+    const baseAuth = {
+      user: { id: 'mobile-user-a' } as any,
+      session: null,
+      loading: false,
+      isConfigured: true,
+      signInWithEmail: vi.fn(),
+      signUpWithEmail: vi.fn(),
+      resetPasswordForEmail: vi.fn(),
+      signOut: vi.fn(),
+    };
+    vi.mocked(useAuth).mockReturnValue(baseAuth);
+
+    const { result, rerender } = renderHook(() => useSettings(), {
+      wrapper: ({ children }) => <SettingsProvider>{children}</SettingsProvider>,
+    });
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(async () => {
+      await result.current.updateSettings({ weightUnit: 'imperial' });
+    });
+
+    vi.mocked(useAuth).mockReturnValue({
+      ...baseAuth,
+      user: { id: 'mobile-user-b' } as any,
+    });
+    rerender();
+
+    await waitFor(() => expect(result.current.settings.weightUnit).toBe('metric'));
+    await waitFor(() => expect(mockChannel).toHaveBeenCalledWith('user_settings:mobile-user-b'));
+
+    act(() => {
+      realtimeHandlers['postgres_changes:UPDATE']({
+        new: {
+          user_id: 'mobile-user-b',
+          weight_unit: 'imperial',
+          temperature_unit: 'celsius',
+          default_timer_mode: 'free_brew',
+          date_format: 'locale',
+          created_at: '2026-12-05T00:00:00Z',
+          updated_at: '2026-12-05T00:02:00Z',
+        },
+      });
+    });
+
+    expect(result.current.settings.weightUnit).toBe('imperial');
+  });
 });

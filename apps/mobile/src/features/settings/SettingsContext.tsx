@@ -168,6 +168,9 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
         void persistCachedSettings(merged);
       },
       (err) => {
+        if (!isMounted) {
+          return;
+        }
         console.error('Settings realtime subscription error:', err);
         captureSyncError('settings', 'fetch', err);
       }
@@ -175,6 +178,7 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
 
     return () => {
       isMounted = false;
+      echoGuardRef.current = createSettingsEchoGuard();
       unsubscribe();
     };
   }, [userId]);

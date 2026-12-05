@@ -21,14 +21,15 @@ Previously, `SettingsContext` only fetched `public.user_settings` on mount or au
   - `subscribeToUserSettings(client, userId, onRemoteSettings, onError?)`: creates channel `user_settings:${userId}`, listens for `INSERT` and `UPDATE` `postgres_changes` filtered by `user_id=eq.${userId}`, validates `payload.new` (ignoring malformed or mismatched `user_id` rows), maps valid payloads via `mapDbToUserSettings()`, surfaces `CHANNEL_ERROR` / `TIMED_OUT` statuses to `onError`, and returns a cleanup function calling `removeChannel` (with `channel.unsubscribe()` fallback and safe no-ops for unconfigured or partial mock clients).
 - **Web & Mobile State (`apps/web/src/features/settings/SettingsContext.tsx` & `apps/mobile/src/features/settings/SettingsContext.tsx`):**
   - Keyed both initial cloud fetch and Realtime subscription effects on `user?.id` so silent JWT token refreshes do not re-fetch or tear down/recreate the WebSocket channel.
-  - Wired `updateSettings`, `resetToDefaults`, and initial cloud insertion to record/release entries in `createSettingsEchoGuard()`.
+  - Wired `updateSettings`, `resetToDefaults`, and initial cloud insertion to record/release entries in `createSettingsEchoGuard()`, and reset the echo guard on `userId` cleanup/account switches so prior-user pending echoes cannot suppress a newly signed-in user's matching updates.
+  - Guarded both `onRemoteSettings` and `onError` callbacks with an active effect flag (`isActive` on web, `isMounted` on mobile) flipped on cleanup to ignore late in-flight frames during async channel teardown.
   - On non-echo remote updates that differ from `settingsRef.current`, merged `{ ...remoteSettings, theme: settingsRef.current.theme ?? 'system' }` to preserve device-local `theme`, updated `settingsRef.current` and React state, and persisted to `localStorage` (web) or `AsyncStorage` (mobile).
   - Routed subscription errors through `captureSyncError('settings', 'fetch', err)` alongside `console.error`.
 
 ## Security & Reliability Safeguards
 - **Row-Level Scoping:** Subscriptions filter by `user_id=eq.${userId}`, matching `public.user_settings` RLS policies, and `subscribeToUserSettings` verifies `payload.new.user_id === userId` before invoking callbacks.
 - **Device-Local Theme Preservation:** `theme` stays local to each device and is preserved across remote `INSERT` and `UPDATE` events.
-- **Clean Teardown & Guardrails:** Channel subscriptions are removed on unmount, sign-out, and account switches, and guard safely when `supabase` is `null` or lacks `.channel`.
+- **Clean Teardown & Guardrails:** Channel subscriptions are removed on unmount, sign-out, and account switches, late callbacks during async `removeChannel` teardown are ignored, echo guard state is cleared across `userId` transitions, and unconfigured/partial mock clients are guarded safely.
 
 ## Automated Verification Evidence
 - `npm run typecheck`: Passed across all 5 workspaces (`@brewlog/core`, `@brewlog/supabase`, `@brewlog/ui`, `@brewlog/mobile`, `@brewlog/web`).
@@ -36,8 +37,8 @@ Previously, `SettingsContext` only fetched `public.user_settings` on mount or au
   - `@brewlog/core`: 8 files, 102/102 passed
   - `@brewlog/supabase`: 5 files, 38/38 passed (`settingsSubscription.test.ts`: 9/9 passed)
   - `@brewlog/ui`: 14 files, 81/81 passed
-  - `@brewlog/mobile`: 61 files, 564/564 passed (`SettingsContext.test.tsx`: 15/15 passed, `SettingsModalScreen.test.tsx`: 10/10 passed)
-  - `@brewlog/web`: 32 files, 329/329 passed (`SettingsContext.test.tsx`: 18/18 passed, `SettingsRoute.test.tsx`: 13/13 passed, `Header.test.tsx`: 5/5 passed)
-- `npm run build`: `@brewlog/web` production build (`tsc -b && vite build`) succeeded in 1.35s.
+  - `@brewlog/mobile`: 61 files, 566/566 passed (`SettingsContext.test.tsx`: 17/17 passed, `SettingsModalScreen.test.tsx`: 10/10 passed)
+  - `@brewlog/web`: 32 files, 331/331 passed (`SettingsContext.test.tsx`: 20/20 passed, `SettingsRoute.test.tsx`: 13/13 passed, `Header.test.tsx`: 5/5 passed)
+- `npm run build`: `@brewlog/web` production build (`tsc -b && vite build`) succeeded in 1.33s.
 - `npm run test:e2e --workspace=@brewlog/web`: 19/19 Playwright E2E tests passed (7.8s).
 - Zero-emoji check (`check_no_emoji.py`): Passed on all modified and created files.
