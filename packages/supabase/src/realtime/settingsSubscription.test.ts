@@ -3,6 +3,7 @@ import { UserSettings } from "@brewlog/core";
 import {
   areSyncedSettingsEqual,
   serializeSyncedSettings,
+  createSettingsEchoGuard,
   subscribeToUserSettings,
 } from "../index";
 
@@ -79,6 +80,28 @@ describe("settingsSubscription", () => {
 
       expect(darkKey).toBe(lightKey);
       expect(darkKey).not.toBe(imperialKey);
+    });
+  });
+
+  describe("createSettingsEchoGuard", () => {
+    it("tracks, consumes, and releases pending echoes and expires stale entries", () => {
+      vi.useFakeTimers();
+      try {
+        const guard = createSettingsEchoGuard(1000);
+        const imperial = { ...baseSettings, weightUnit: "imperial" as const };
+
+        const key = guard.record(imperial);
+        guard.record(imperial);
+        expect(guard.consume(imperial)).toBe(true);
+        guard.release(key);
+        expect(guard.consume(imperial)).toBe(false);
+
+        guard.record(imperial);
+        vi.advanceTimersByTime(1001);
+        expect(guard.consume(imperial)).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

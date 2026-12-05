@@ -22,6 +22,67 @@ export function serializeSyncedSettings(settings: UserSettings): string {
   return `${settings.weightUnit}|${settings.temperatureUnit}|${settings.defaultTimerMode}|${settings.dateFormat}`;
 }
 
+export interface SettingsEchoGuard {
+  record: (settings: UserSettings) => string;
+  consume: (settings: UserSettings) => boolean;
+  release: (key: string) => void;
+}
+
+interface PendingEchoEntry {
+  count: number;
+  expiresAt: number;
+}
+
+/**
+ * Tracks in-flight local settings writes so returning Realtime echoes (including
+ * intermediate values during rapid toggles) are suppressed without using timestamps.
+ */
+export function createSettingsEchoGuard(ttlMs: number = 5000): SettingsEchoGuard {
+  const pending = new Map<string, PendingEchoEntry>();
+
+  const prune = (now: number) => {
+    for (const [key, entry] of pending.entries()) {
+      if (entry.expiresAt <= now) {
+        pending.delete(key);
+      }
+    }
+  };
+
+  const decrement = (key: string) => {
+    const existing = pending.get(key);
+    if (!existing) {
+      return false;
+    }
+    if (existing.count <= 1) {
+      pending.delete(key);
+    } else {
+      pending.set(key, { ...existing, count: existing.count - 1 });
+    }
+    return true;
+  };
+
+  return {
+    record(settings: UserSettings): string {
+      const now = Date.now();
+      prune(now);
+      const key = serializeSyncedSettings(settings);
+      const existing = pending.get(key);
+      pending.set(key, {
+        count: (existing?.count ?? 0) + 1,
+        expiresAt: now + ttlMs,
+      });
+      return key;
+    },
+    consume(settings: UserSettings): boolean {
+      prune(Date.now());
+      return decrement(serializeSyncedSettings(settings));
+    },
+    release(key: string): void {
+      decrement(key);
+    },
+  };
+}
+
 function isValidUserSettingsPayload(
   row: unknown,
   expectedUserId: string

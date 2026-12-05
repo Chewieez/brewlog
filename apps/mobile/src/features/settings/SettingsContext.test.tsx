@@ -17,10 +17,21 @@ const mockUpsert = vi.fn();
 const mockEq = vi.fn();
 const mockSelect = vi.fn();
 const mockFrom = vi.fn();
+const mockOn = vi.fn();
+const mockSubscribe = vi.fn();
+const mockUnsubscribe = vi.fn();
+const mockChannel = vi.fn();
+const mockRemoveChannel = vi.fn();
+
+let realtimeHandlers: Record<string, (payload: any) => void> = {};
+let realtimeStatusCallback: ((status: string, err?: unknown) => void) | undefined;
+let mockChannelObj: any;
 
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     from: (...args: any[]) => mockFrom(...args),
+    channel: (...args: any[]) => mockChannel(...args),
+    removeChannel: (...args: any[]) => mockRemoveChannel(...args),
   },
 }));
 
@@ -54,6 +65,24 @@ describe('SettingsContext (Mobile)', () => {
       maybeSingle: mockMaybeSingle,
       upsert: mockUpsert,
     });
+
+    realtimeHandlers = {};
+    realtimeStatusCallback = undefined;
+    mockOn.mockImplementation((type: string, filter: { event: string }, cb: (payload: any) => void) => {
+      realtimeHandlers[`${type}:${filter.event}`] = cb;
+      return mockChannelObj;
+    });
+    mockSubscribe.mockImplementation((cb?: (status: string, err?: unknown) => void) => {
+      realtimeStatusCallback = cb;
+      return mockChannelObj;
+    });
+    mockChannelObj = {
+      on: mockOn,
+      subscribe: mockSubscribe,
+      unsubscribe: mockUnsubscribe,
+    };
+    mockChannel.mockReturnValue(mockChannelObj);
+    mockRemoveChannel.mockResolvedValue('ok');
   });
 
   it('hydrates with default settings when storage is empty', async () => {
@@ -300,5 +329,299 @@ describe('SettingsContext (Mobile)', () => {
     } finally {
       console.error = originalError;
     }
+  });
+
+  it('subscribes to user_settings realtime channel for signed-in user and cleans up on sign-out and unmount', async () => {
+    const authValue = {
+      user: { id: 'user-456' } as any,
+      session: null,
+      loading: false,
+      isConfigured: true,
+      signInWithEmail: vi.fn(),
+      signUpWithEmail: vi.fn(),
+      resetPasswordForEmail: vi.fn(),
+      signOut: vi.fn(),
+    };
+    vi.mocked(useAuth).mockReturnValue(authValue);
+
+    const { rerender, unmount } = renderHook(() => useSettings(), {
+      wrapper: ({ children }) => <SettingsProvider>{children}</SettingsProvider>,
+    });
+
+    await waitFor(() => expect(mockChannel).toHaveBeenCalledWith('user_settings:user-456'));
+    expect(mockOn).toHaveBeenCalledWith(
+      'postgres_changes',
+      expect.objectContaining({
+        event: 'INSERT',
+        schema: 'public',
+        table: 'user_settings',
+        filter: 'user_id=eq.user-456',
+      }),
+      expect.any(Function)
+    );
+    expect(mockOn).toHaveBeenCalledWith(
+      'postgres_changes',
+      expect.objectContaining({
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'user_settings',
+        filter: 'user_id=eq.user-456',
+      }),
+      expect.any(Function)
+    );
+    expect(mockSubscribe).toHaveBeenCalledTimes(1);
+
+    vi.mocked(useAuth).mockReturnValue({ ...authValue, user: null });
+    rerender();
+    await waitFor(() => expect(mockRemoveChannel).toHaveBeenCalledWith(mockChannelObj));
+
+    vi.mocked(useAuth).mockReturnValue(authValue);
+    rerender();
+    await waitFor(() => expect(mockChannel).toHaveBeenCalledTimes(2));
+
+    unmount();
+    expect(mockRemoveChannel).toHaveBeenCalledTimes(2);
+  });
+
+  it('applies remote UPDATE and INSERT payloads to state and AsyncStorage while preserving local theme', async () => {
+    await AsyncStorage.setItem(
+      SETTINGS_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_USER_SETTINGS,
+        theme: 'studio_light',
+      })
+    );
+    vi.mocked(useAuth).mockReturnValue({
+      user: { id: 'user-456' } as any,
+      session: null,
+      loading: false,
+      isConfigured: true,
+      signInWithEmail: vi.fn(),
+      signUpWithEmail: vi.fn(),
+      resetPasswordForEmail: vi.fn(),
+      signOut: vi.fn(),
+    });
+
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: ({ children }) => <SettingsProvider>{children}</SettingsProvider>,
+    });
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(realtimeHandlers['postgres_changes:UPDATE']).toBeDefined());
+
+    act(() => {
+      realtimeHandlers['postgres_changes:UPDATE']({
+        new: {
+          user_id: 'user-456',
+          weight_unit: 'imperial',
+          temperature_unit: 'fahrenheit',
+          default_timer_mode: 'recipe',
+          date_format: 'YYYY-MM-DD',
+          created_at: '2026-12-05T00:00:00Z',
+          updated_at: '2026-12-05T00:01:00Z',
+        },
+      });
+    });
+
+    expect(result.current.settings).toEqual({
+      weightUnit: 'imperial',
+      temperatureUnit: 'fahrenheit',
+      defaultTimerMode: 'recipe',
+      dateFormat: 'YYYY-MM-DD',
+      theme: 'studio_light',
+    });
+
+    await waitFor(async () => {
+      const stored = await AsyncStorage.getItem(SETTINGS_STORAGE_KEY);
+      expect(JSON.parse(stored!)).toEqual({
+        weightUnit: 'imperial',
+        temperatureUnit: 'fahrenheit',
+        defaultTimerMode: 'recipe',
+        dateFormat: 'YYYY-MM-DD',
+        theme: 'studio_light',
+      });
+    });
+
+    act(() => {
+      realtimeHandlers['postgres_changes:INSERT']({
+        new: {
+          user_id: 'user-456',
+          weight_unit: 'metric',
+          temperature_unit: 'celsius',
+          default_timer_mode: 'free_brew',
+          date_format: 'DD/MM/YYYY',
+          created_at: '2026-12-05T00:00:00Z',
+          updated_at: '2026-12-05T00:02:00Z',
+        },
+      });
+    });
+
+    expect(result.current.settings).toEqual({
+      weightUnit: 'metric',
+      temperatureUnit: 'celsius',
+      defaultTimerMode: 'free_brew',
+      dateFormat: 'DD/MM/YYYY',
+      theme: 'studio_light',
+    });
+  });
+
+  it('suppresses local optimistic echoes including rapid sequential toggles and resets', async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: { id: 'user-456' } as any,
+      session: null,
+      loading: false,
+      isConfigured: true,
+      signInWithEmail: vi.fn(),
+      signUpWithEmail: vi.fn(),
+      resetPasswordForEmail: vi.fn(),
+      signOut: vi.fn(),
+    });
+
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: ({ children }) => <SettingsProvider>{children}</SettingsProvider>,
+    });
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(realtimeHandlers['postgres_changes:UPDATE']).toBeDefined());
+
+    await act(async () => {
+      await result.current.updateSettings({ weightUnit: 'imperial' });
+      await result.current.updateSettings({ weightUnit: 'metric' });
+    });
+
+    const setItemSpy = vi.spyOn(AsyncStorage, 'setItem');
+    setItemSpy.mockClear();
+
+    act(() => {
+      realtimeHandlers['postgres_changes:UPDATE']({
+        new: {
+          user_id: 'user-456',
+          weight_unit: 'imperial',
+          temperature_unit: 'celsius',
+          default_timer_mode: 'free_brew',
+          date_format: 'locale',
+          created_at: '2026-12-05T00:00:00Z',
+          updated_at: '2026-12-05T00:01:00Z',
+        },
+      });
+    });
+
+    expect(result.current.settings.weightUnit).toBe('metric');
+    expect(setItemSpy).not.toHaveBeenCalled();
+
+    act(() => {
+      realtimeHandlers['postgres_changes:UPDATE']({
+        new: {
+          user_id: 'user-456',
+          weight_unit: 'metric',
+          temperature_unit: 'celsius',
+          default_timer_mode: 'free_brew',
+          date_format: 'locale',
+          created_at: '2026-12-05T00:00:00Z',
+          updated_at: '2026-12-05T00:01:01Z',
+        },
+      });
+    });
+
+    expect(setItemSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await result.current.updateSettings({ temperatureUnit: 'fahrenheit' });
+      await result.current.resetToDefaults();
+    });
+    setItemSpy.mockClear();
+
+    act(() => {
+      realtimeHandlers['postgres_changes:UPDATE']({
+        new: {
+          user_id: 'user-456',
+          weight_unit: 'metric',
+          temperature_unit: 'celsius',
+          default_timer_mode: 'free_brew',
+          date_format: 'locale',
+          created_at: '2026-12-05T00:00:00Z',
+          updated_at: '2026-12-05T00:02:00Z',
+        },
+      });
+    });
+
+    expect(result.current.settings).toEqual(DEFAULT_USER_SETTINGS);
+    expect(setItemSpy).not.toHaveBeenCalled();
+    setItemSpy.mockRestore();
+  });
+
+  it('does not re-subscribe or re-fetch when user object reference changes with the same id', async () => {
+    mockMaybeSingle.mockResolvedValueOnce({
+      data: {
+        user_id: 'user-456',
+        weight_unit: 'metric',
+        temperature_unit: 'celsius',
+        default_timer_mode: 'free_brew',
+        date_format: 'locale',
+        created_at: '2026-12-05T00:00:00Z',
+        updated_at: '2026-12-05T00:00:00Z',
+      },
+      error: null,
+    });
+
+    const baseAuth = {
+      user: { id: 'user-456', email: 'barista@brewlog.app' } as any,
+      session: null,
+      loading: false,
+      isConfigured: true,
+      signInWithEmail: vi.fn(),
+      signUpWithEmail: vi.fn(),
+      resetPasswordForEmail: vi.fn(),
+      signOut: vi.fn(),
+    };
+    vi.mocked(useAuth).mockReturnValue(baseAuth);
+
+    const { rerender } = renderHook(() => useSettings(), {
+      wrapper: ({ children }) => <SettingsProvider>{children}</SettingsProvider>,
+    });
+
+    await waitFor(() => expect(mockChannel).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockFrom).toHaveBeenCalledTimes(1));
+
+    vi.mocked(useAuth).mockReturnValue({
+      ...baseAuth,
+      user: { id: 'user-456', email: 'barista@brewlog.app' } as any,
+    });
+    rerender();
+
+    expect(mockChannel).toHaveBeenCalledTimes(1);
+    expect(mockRemoveChannel).not.toHaveBeenCalled();
+    expect(mockFrom).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports realtime channel errors safely without crashing', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(useAuth).mockReturnValue({
+      user: { id: 'user-err' } as any,
+      session: null,
+      loading: false,
+      isConfigured: true,
+      signInWithEmail: vi.fn(),
+      signUpWithEmail: vi.fn(),
+      resetPasswordForEmail: vi.fn(),
+      signOut: vi.fn(),
+    });
+
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: ({ children }) => <SettingsProvider>{children}</SettingsProvider>,
+    });
+
+    await waitFor(() => expect(realtimeStatusCallback).toBeDefined());
+
+    act(() => {
+      realtimeStatusCallback?.('CHANNEL_ERROR', new Error('Socket disconnected'));
+    });
+
+    expect(consoleErrorSpy).toHaveBeenCalledWith(
+      'Settings realtime subscription error:',
+      expect.objectContaining({ message: 'Socket disconnected' })
+    );
+    expect(result.current.settings).toEqual(DEFAULT_USER_SETTINGS);
+    consoleErrorSpy.mockRestore();
   });
 });
