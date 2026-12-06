@@ -236,15 +236,21 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   const updateSettings = useCallback(
     async (updates: Partial<UserSettings>) => {
+      const prevSettings = settingsRef.current;
       const nextSettings: UserSettings = {
-        ...settingsRef.current,
+        ...prevSettings,
         ...updates,
       };
       settingsRef.current = nextSettings;
       setSettings(nextSettings);
       persistCachedSettings(nextSettings);
 
-      await syncSettingsToCloud(nextSettings, 'Failed to sync updated settings to Supabase:');
+      if (!areSyncedSettingsEqual(prevSettings, nextSettings)) {
+        await syncSettingsToCloud(
+          nextSettings,
+          'Failed to sync updated settings to Supabase:'
+        );
+      }
     },
     [syncSettingsToCloud]
   );

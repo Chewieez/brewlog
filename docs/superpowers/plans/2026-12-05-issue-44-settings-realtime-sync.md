@@ -37,7 +37,7 @@
 - Consumes: `public.user_settings` table created in `packages/supabase/migrations/005_create_user_settings.sql`
 - Produces: Idempotent SQL migration adding `public.user_settings` to the `supabase_realtime` publication
 
-- [ ] **Step 1: Create `packages/supabase/migrations/006_enable_user_settings_realtime.sql`**
+- [x] **Step 1: Create `packages/supabase/migrations/006_enable_user_settings_realtime.sql`**
 
 Write an idempotent PostgreSQL migration block that checks `pg_publication_tables` for `pubname = 'supabase_realtime'`, `schemaname = 'public'`, and `tablename = 'user_settings'`, and runs `ALTER PUBLICATION supabase_realtime ADD TABLE public.user_settings;` only if missing (and only if the `supabase_realtime` publication exists, or standard `pg_publication` check).
 
@@ -62,11 +62,11 @@ END
 $$;
 ```
 
-- [ ] **Step 2: Verify migration syntax and zero-emoji compliance**
+- [x] **Step 2: Verify migration syntax and zero-emoji compliance**
 
 Check the file contents and verify no non-ASCII emoji characters or destructive DDL exist.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add packages/supabase/migrations/006_enable_user_settings_realtime.sql
@@ -89,7 +89,7 @@ git commit -m "feat(supabase): enable realtime publication on user_settings"
   - `export function serializeSyncedSettings(settings: UserSettings): string`
   - `export function subscribeToUserSettings(client: SupabaseClient<Database>, userId: string, onRemoteSettings: (settings: UserSettings) => void, onError?: (error: Error) => void): () => void`
 
-- [ ] **Step 1: Write failing unit tests in `packages/supabase/src/realtime/settingsSubscription.test.ts`**
+- [x] **Step 1: Write failing unit tests in `packages/supabase/src/realtime/settingsSubscription.test.ts`**
 
 Create unit tests importing `areSyncedSettingsEqual`, `serializeSyncedSettings`, and `subscribeToUserSettings` from `../index`:
 1. `areSyncedSettingsEqual` returns `true` when `weightUnit`, `temperatureUnit`, `defaultTimerMode`, and `dateFormat` match even if `theme` differs (`'tactile_dark'` vs `'studio_light'` or `undefined`), and `false` when any of the 4 synced fields differs.
@@ -100,12 +100,12 @@ Create unit tests importing `areSyncedSettingsEqual`, `serializeSyncedSettings`,
 6. Channel status `'CHANNEL_ERROR'` or `'TIMED_OUT'` invokes `onError` with an `Error` instance (preserving the passed error message when provided).
 7. When `client.channel` is missing (partial mock) or `userId` is empty, returns a no-op cleanup without throwing; when `client.removeChannel` is absent on cleanup, falls back to `channel.unsubscribe()`.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npm --workspace=@brewlog/supabase test -- src/realtime/settingsSubscription.test.ts`
 Expected: FAIL because `./realtime/settingsSubscription` does not exist.
 
-- [ ] **Step 3: Implement `settingsSubscription.ts` and export from `packages/supabase/src/index.ts`**
+- [x] **Step 3: Implement `settingsSubscription.ts` and export from `packages/supabase/src/index.ts`**
 
 Create `packages/supabase/src/realtime/settingsSubscription.ts`:
 - `areSyncedSettingsEqual(a: UserSettings, b: UserSettings): boolean`: compares `weightUnit`, `temperatureUnit`, `defaultTimerMode`, and `dateFormat`.
@@ -120,12 +120,12 @@ Create `packages/supabase/src/realtime/settingsSubscription.ts`:
   - Return cleanup `() => { if (typeof client.removeChannel === 'function') { void client.removeChannel(channel); } else if (typeof channel?.unsubscribe === 'function') { void channel.unsubscribe(); } }`.
 - Re-export `export * from "./realtime/settingsSubscription";` in `packages/supabase/src/index.ts`.
 
-- [ ] **Step 4: Run tests and typecheck to verify pass**
+- [x] **Step 4: Run tests and typecheck to verify pass**
 
 Run: `npm --workspace=@brewlog/supabase test && npm --workspace=@brewlog/supabase run typecheck`
 Expected: PASS (all `@brewlog/supabase` tests green, 0 TypeScript errors).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/supabase/src/realtime/settingsSubscription.ts packages/supabase/src/realtime/settingsSubscription.test.ts packages/supabase/src/index.ts
@@ -144,7 +144,7 @@ git commit -m "feat(supabase): add subscribeToUserSettings realtime helper"
 - Consumes: `subscribeToUserSettings`, `areSyncedSettingsEqual`, `serializeSyncedSettings` from `@brewlog/supabase`; `captureSyncError` from `../../lib/sentry`
 - Produces: Live cross-device sync in web `SettingsProvider` preserving local `theme`, keyed on `user?.id`, with pending-echo suppression
 
-- [ ] **Step 1: Extend mock and write failing tests in `apps/web/src/features/settings/SettingsContext.test.tsx`**
+- [x] **Step 1: Extend mock and write failing tests in `apps/web/src/features/settings/SettingsContext.test.tsx`**
 
 In `apps/web/src/features/settings/SettingsContext.test.tsx`:
 - Add `mockChannel`, `mockRemoveChannel`, `mockOn`, `mockSubscribe`, `mockUnsubscribe` to the `../../lib/supabase` mock and reset them in `beforeEach` (capturing registered `postgres_changes` callbacks and `subscribe` status callback so tests can simulate `INSERT`, `UPDATE`, and `CHANNEL_ERROR`).
@@ -156,12 +156,12 @@ In `apps/web/src/features/settings/SettingsContext.test.tsx`:
   4. `does not re-subscribe or re-fetch when user object reference changes with the same id`: rerender with a cloned `{ id: 'web-user-123', email: 'a@b.com' }` user object and verify `mockChannel`, `mockRemoveChannel`, and `mockFrom` call counts do not increase.
   5. `reports realtime channel errors safely without crashing`: trigger `subscribe` callback with `'CHANNEL_ERROR'`, verify `console.error` (or Sentry capture) is called without breaking settings state.
 
-- [ ] **Step 2: Run targeted web test to verify failure**
+- [x] **Step 2: Run targeted web test to verify failure**
 
 Run: `npm --workspace=@brewlog/web test -- src/features/settings/SettingsContext.test.tsx`
 Expected: FAIL because `SettingsContext.tsx` does not subscribe to Realtime yet.
 
-- [ ] **Step 3: Implement Realtime sync & echo guard in `apps/web/src/features/settings/SettingsContext.tsx`**
+- [x] **Step 3: Implement Realtime sync & echo guard in `apps/web/src/features/settings/SettingsContext.tsx`**
 
 In `apps/web/src/features/settings/SettingsContext.tsx`:
 - Import `subscribeToUserSettings`, `areSyncedSettingsEqual`, `serializeSyncedSettings` from `@brewlog/supabase`.
@@ -179,12 +179,12 @@ In `apps/web/src/features/settings/SettingsContext.tsx`:
   - Return the unsubscribe cleanup function.
 - In `updateSettings` and `resetToDefaults`: when `supabase && userId`, record `serializeSyncedSettings(nextSettings)` in `pendingEchoesRef.current` before `upsert` (and delete that entry if `upsert` returns an error or throws). Use `userId` in `useCallback` dependencies (`[userId]`).
 
-- [ ] **Step 4: Run web tests and typecheck to verify pass**
+- [x] **Step 4: Run web tests and typecheck to verify pass**
 
 Run: `npm --workspace=@brewlog/web test -- src/features/settings/SettingsContext.test.tsx src/routes/SettingsRoute.test.tsx src/components/shared/Header.test.tsx && npm --workspace=@brewlog/web run typecheck`
 Expected: PASS across all three test suites and 0 TypeScript errors.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/web/src/features/settings/SettingsContext.tsx apps/web/src/features/settings/SettingsContext.test.tsx
@@ -203,7 +203,7 @@ git commit -m "feat(web): subscribe to user_settings realtime updates in Setting
 - Consumes: `subscribeToUserSettings`, `areSyncedSettingsEqual`, `serializeSyncedSettings` from `@brewlog/supabase`; `captureSyncError` from `../../lib/sentry`
 - Produces: Live cross-device sync in mobile `SettingsProvider` preserving local `theme`, keyed on `user?.id`, persisting remote updates to `AsyncStorage`
 
-- [ ] **Step 1: Extend mock and write failing tests in `apps/mobile/src/features/settings/SettingsContext.test.tsx`**
+- [x] **Step 1: Extend mock and write failing tests in `apps/mobile/src/features/settings/SettingsContext.test.tsx`**
 
 In `apps/mobile/src/features/settings/SettingsContext.test.tsx`:
 - Extend the `../../lib/supabase` mock with `channel` and `removeChannel` (capturing `postgres_changes` `INSERT`/`UPDATE` handlers and `subscribe` status callback).
@@ -214,12 +214,12 @@ In `apps/mobile/src/features/settings/SettingsContext.test.tsx`:
   4. Does not re-subscribe or re-fetch when `user` object reference changes with the same `user.id`.
   5. Reports `CHANNEL_ERROR` safely without corrupting settings state.
 
-- [ ] **Step 2: Run targeted mobile test to verify failure**
+- [x] **Step 2: Run targeted mobile test to verify failure**
 
 Run: `npm --workspace=@brewlog/mobile test -- src/features/settings/SettingsContext.test.tsx`
 Expected: FAIL because mobile `SettingsContext.tsx` does not subscribe to Realtime yet.
 
-- [ ] **Step 3: Implement Realtime sync & echo guard in `apps/mobile/src/features/settings/SettingsContext.tsx`**
+- [x] **Step 3: Implement Realtime sync & echo guard in `apps/mobile/src/features/settings/SettingsContext.tsx`**
 
 Mirror Task 3 in `apps/mobile/src/features/settings/SettingsContext.tsx`:
 - Import `subscribeToUserSettings`, `areSyncedSettingsEqual`, `serializeSyncedSettings` from `@brewlog/supabase`.
@@ -228,12 +228,12 @@ Mirror Task 3 in `apps/mobile/src/features/settings/SettingsContext.tsx`:
 - In `handleRemoteSettings(remoteSettings)`: suppress pending echoes and equal synced states; otherwise merge `{ ...remoteSettings, theme: settingsRef.current.theme ?? 'system' }`, update `settingsRef.current` and `setSettings(merged)`, and persist via `void persistCachedSettings(merged)` (checking `isMounted` before state updates if needed, though unsubscribing on cleanup already prevents stale callbacks).
 - On subscription error, log and call `captureSyncError('settings', 'fetch', err)`.
 
-- [ ] **Step 4: Run mobile tests and typecheck to verify pass**
+- [x] **Step 4: Run mobile tests and typecheck to verify pass**
 
 Run: `npm --workspace=@brewlog/mobile test -- src/features/settings/SettingsContext.test.tsx src/features/settings/screens/SettingsModalScreen.test.tsx && npm --workspace=@brewlog/mobile run typecheck`
 Expected: PASS across both test suites and 0 TypeScript errors.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/mobile/src/features/settings/SettingsContext.tsx apps/mobile/src/features/settings/SettingsContext.test.tsx
@@ -252,7 +252,7 @@ git commit -m "feat(mobile): subscribe to user_settings realtime updates in Sett
 **Interfaces:**
 - Consumes: Verified deliverables and observed outputs from Tasks 1-4
 
-- [ ] **Step 1: Run full monorepo typecheck, unit tests, and build**
+- [x] **Step 1: Run full monorepo typecheck, unit tests, and build**
 
 Run:
 ```bash
@@ -260,18 +260,18 @@ npm run typecheck && npm test && npm run build
 ```
 Expected: 0 TypeScript errors across all workspaces, all Vitest suites passing, production build succeeds.
 
-- [ ] **Step 2: Run Playwright E2E settings verification (if any settings E2E exists) and zero-emoji scan**
+- [x] **Step 2: Run Playwright E2E settings verification (if any settings E2E exists) and zero-emoji scan**
 
 Check `apps/web/e2e` for existing settings/smoke E2E coverage and run `npm run test:e2e --workspace=@brewlog/web` (or targeted Playwright specs if full E2E requires live env; verify exact command and output). Verify zero emoji characters across all modified/created files.
 
-- [ ] **Step 3: Update `README.md`, `docs/ROADMAP.md`, and create `docs/devlogs/YYYY-MM-DD-issue-44-settings-realtime-sync.md`**
+- [x] **Step 3: Update `README.md`, `docs/ROADMAP.md`, and create `docs/devlogs/YYYY-MM-DD-issue-44-settings-realtime-sync.md`**
 
 Per `AGENTS.md`:
 - Update `README.md` Key Features (`User Preferences & Instrument Calibration`) to note live Supabase Realtime cross-device preference sync.
 - Add a Completed Milestones entry in `docs/ROADMAP.md` referencing Issue #44 and the new devlog.
 - Create `docs/devlogs/YYYY-MM-DD-issue-44-settings-realtime-sync.md` with executive summary, architecture/deliverables (`006_enable_user_settings_realtime.sql`, `@brewlog/supabase` `subscribeToUserSettings`, web/mobile `SettingsContext` echo suppression & `theme` preservation), security/privacy safeguards (RLS + `user_id` channel filter + local-only `theme`), and exact observed verification results from Step 1 & Step 2.
 
-- [ ] **Step 4: Commit documentation updates and verify clean working tree**
+- [x] **Step 4: Commit documentation updates and verify clean working tree**
 
 ```bash
 git add README.md docs/ROADMAP.md docs/devlogs/

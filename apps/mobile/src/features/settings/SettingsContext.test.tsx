@@ -1052,4 +1052,58 @@ describe('SettingsContext (Mobile)', () => {
     expect(result.current.settings.weightUnit).toBe('metric');
     consoleErrorSpy.mockRestore();
   });
+
+  it('skips Supabase upsert when updateSettings only changes device-local theme', async () => {
+    mockMaybeSingle.mockResolvedValueOnce({
+      data: {
+        user_id: 'mobile-user-theme',
+        weight_unit: 'metric',
+        temperature_unit: 'celsius',
+        default_timer_mode: 'free_brew',
+        date_format: 'locale',
+        created_at: '2026-12-06T00:00:00Z',
+        updated_at: '2026-12-06T00:00:00Z',
+      },
+      error: null,
+    });
+
+    vi.mocked(useAuth).mockReturnValue({
+      user: { id: 'mobile-user-theme' } as any,
+      session: null,
+      loading: false,
+      isConfigured: true,
+      signInWithEmail: vi.fn(),
+      signUpWithEmail: vi.fn(),
+      resetPasswordForEmail: vi.fn(),
+      signOut: vi.fn(),
+    });
+
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: ({ children }) => <SettingsProvider>{children}</SettingsProvider>,
+    });
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(mockMaybeSingle).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await result.current.updateSettings({ theme: 'studio_light' });
+    });
+
+    expect(result.current.settings.theme).toBe('studio_light');
+    const stored = await AsyncStorage.getItem(SETTINGS_STORAGE_KEY);
+    expect(JSON.parse(stored!).theme).toBe('studio_light');
+    expect(mockUpsert).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await result.current.updateSettings({ theme: 'tactile_dark', weightUnit: 'imperial' });
+    });
+
+    expect(mockUpsert).toHaveBeenCalledTimes(1);
+    expect(mockUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user_id: 'mobile-user-theme',
+        weight_unit: 'imperial',
+      })
+    );
+  });
 });

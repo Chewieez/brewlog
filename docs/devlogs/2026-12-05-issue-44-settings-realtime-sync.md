@@ -2,6 +2,7 @@
 
 **Date:** 2026-12-05
 **Issue:** [#44](https://github.com/Chewieez/brewlog/issues/44)
+**PR:** [#98](https://github.com/Chewieez/brewlog/pull/98)
 **Design Spec:** [`docs/superpowers/specs/2026-11-29-issue-44-settings-realtime-sync-design.md`](../superpowers/specs/2026-11-29-issue-44-settings-realtime-sync-design.md)
 **Implementation Plan:** [`docs/superpowers/plans/2026-12-05-issue-44-settings-realtime-sync.md`](../superpowers/plans/2026-12-05-issue-44-settings-realtime-sync.md)
 
@@ -17,12 +18,12 @@ Previously, `SettingsContext` only fetched `public.user_settings` on mount or au
 - **Shared Realtime Subscription & Echo Guard (`packages/supabase/src/realtime/settingsSubscription.ts`, re-exported via `packages/supabase/src/index.ts`):**
   - `areSyncedSettingsEqual(a, b)`: compares the four cloud-synced fields (`weightUnit`, `temperatureUnit`, `defaultTimerMode`, `dateFormat`) while ignoring device-local `theme`.
   - `serializeSyncedSettings(settings)`: creates a deterministic key of the four synced fields.
-  - `createSettingsEchoGuard(ttlMs = 5000)`: tracks in-flight local mutations by serialized synced-field count with TTL pruning so returning self-echoes (including stale intermediate values during rapid toggles such as `metric -> imperial -> metric`) are suppressed cleanly without relying on `updated_at` timestamps (which Postgres `tr_user_settings_updated_at` overwrites with `NOW()`).
+  - `createSettingsEchoGuard(ttlMs = 5000)`: tracks in-flight local mutations by opaque per-write token with TTL pruning so returning self-echoes (including stale intermediate values during rapid toggles such as `metric -> imperial -> metric`) are suppressed cleanly without relying on `updated_at` timestamps or allowing expired write failures to cancel newer identical writes.
   - `subscribeToUserSettings(client, userId, onRemoteSettings, onError?)`: creates channel `user_settings:${userId}`, listens for `INSERT` and `UPDATE` `postgres_changes` filtered by `user_id=eq.${userId}`, validates `payload.new` (ignoring malformed or mismatched `user_id` rows), maps valid payloads via `mapDbToUserSettings()`, surfaces `CHANNEL_ERROR` / `TIMED_OUT` statuses to `onError`, serializes re-subscription behind any in-flight `removeChannel` teardown on the same client/topic via a `WeakMap<object, Map<string, Promise<unknown>>>` (while staying synchronous when no teardown is pending), and returns a cleanup function calling `removeChannel` (with `channel.unsubscribe()` fallback and safe no-ops for unconfigured or partial mock clients).
 - **Web & Mobile State (`apps/web/src/features/settings/SettingsContext.tsx` & `apps/mobile/src/features/settings/SettingsContext.tsx`):**
   - Keyed both initial cloud fetch and Realtime subscription effects on `user?.id` so silent JWT token refreshes do not re-fetch or tear down/recreate the WebSocket channel.
   - On mobile, tracked `cacheHydrated` state so Realtime subscriptions wait until `loadCachedSettings()` hydrates `settingsRef.current` from `AsyncStorage`, preventing early remote events from overwriting a persisted local theme with `'system'`.
-  - Wired `updateSettings`, `resetToDefaults`, and initial cloud insertion to capture `echoGuardRef.current` before async awaits, record/release entries safely (including thrown `initSettings` upserts), and reset the echo guard on `userId` cleanup/account switches so prior-user pending echoes or late rejections cannot interfere with a newly signed-in user.
+  - Wired `updateSettings`, `resetToDefaults`, and initial cloud insertion to capture `echoGuardRef.current` before async awaits, record/release per-write tokens safely (including thrown `initSettings` upserts), skip cloud upserts in `updateSettings` when only device-local `theme` changed (`areSyncedSettingsEqual(prev, next)`), and reset the echo guard on `userId` cleanup/account switches so prior-user pending echoes or late rejections cannot interfere with a newly signed-in user.
   - Guarded both `onRemoteSettings` and `onError` callbacks with an active effect flag (`isActive` on web, `isMounted` on mobile) flipped on cleanup to ignore late in-flight frames during async channel teardown.
   - On non-echo remote updates that differ from `settingsRef.current`, merged `{ ...remoteSettings, theme: settingsRef.current.theme ?? 'system' }` to preserve device-local `theme`, updated `settingsRef.current` and React state, and persisted to `localStorage` (web) or `AsyncStorage` (mobile).
   - Routed subscription errors through `captureSyncError('settings', 'fetch', err)` alongside `console.error`.
@@ -36,10 +37,10 @@ Previously, `SettingsContext` only fetched `public.user_settings` on mount or au
 - `npm run typecheck`: Passed across all 5 workspaces (`@brewlog/core`, `@brewlog/supabase`, `@brewlog/ui`, `@brewlog/mobile`, `@brewlog/web`).
 - `npm test`:
   - `@brewlog/core`: 8 files, 102/102 passed
-  - `@brewlog/supabase`: 5 files, 40/40 passed (`settingsSubscription.test.ts`: 11/11 passed)
+  - `@brewlog/supabase`: 5 files, 41/41 passed (`settingsSubscription.test.ts`: 12/12 passed)
   - `@brewlog/ui`: 14 files, 81/81 passed
-  - `@brewlog/mobile`: 61 files, 571/571 passed (`SettingsContext.test.tsx`: 22/22 passed, `SettingsModalScreen.test.tsx`: 10/10 passed)
-  - `@brewlog/web`: 32 files, 335/335 passed (`SettingsContext.test.tsx`: 24/24 passed, `SettingsRoute.test.tsx`: 13/13 passed, `Header.test.tsx`: 5/5 passed)
-- `npm run build`: `@brewlog/web` production build (`tsc -b && vite build`) succeeded in 1.40s.
-- `npm run test:e2e --workspace=@brewlog/web`: 19/19 Playwright E2E tests passed (7.9s).
+  - `@brewlog/mobile`: 61 files, 572/572 passed (`SettingsContext.test.tsx`: 23/23 passed, `SettingsModalScreen.test.tsx`: 10/10 passed)
+  - `@brewlog/web`: 32 files, 336/336 passed (`SettingsContext.test.tsx`: 25/25 passed, `SettingsRoute.test.tsx`: 13/13 passed, `Header.test.tsx`: 5/5 passed)
+- `npm run build`: `@brewlog/web` production build (`tsc -b && vite build`) succeeded in 1.39s.
+- `npm run test:e2e --workspace=@brewlog/web`: 19/19 Playwright E2E tests passed (8.0s).
 - Zero-emoji check (`check_no_emoji.py`): Passed on all modified and created files.

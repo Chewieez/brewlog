@@ -90,14 +90,34 @@ describe("settingsSubscription", () => {
         const guard = createSettingsEchoGuard(1000);
         const imperial = { ...baseSettings, weightUnit: "imperial" as const };
 
-        const key = guard.record(imperial);
-        guard.record(imperial);
+        const token1 = guard.record(imperial);
+        const token2 = guard.record(imperial);
         expect(guard.consume(imperial)).toBe(true);
-        guard.release(key);
+        guard.release(token2);
         expect(guard.consume(imperial)).toBe(false);
 
         guard.record(imperial);
         vi.advanceTimersByTime(1001);
+        expect(guard.consume(imperial)).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("does not allow an expired write release token to cancel a newer identical write", () => {
+      vi.useFakeTimers();
+      try {
+        const guard = createSettingsEchoGuard(1000);
+        const imperial = { ...baseSettings, weightUnit: "imperial" as const };
+
+        const expiredToken = guard.record(imperial);
+        vi.advanceTimersByTime(1001);
+
+        const activeToken = guard.record(imperial);
+        expect(expiredToken).not.toBe(activeToken);
+
+        guard.release(expiredToken);
+        expect(guard.consume(imperial)).toBe(true);
         expect(guard.consume(imperial)).toBe(false);
       } finally {
         vi.useRealTimers();

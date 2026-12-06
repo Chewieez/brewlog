@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-29
 **Size:** Small change
-**Status:** Draft (awaiting approval)
+**Status:** Approved & Implemented ([PR #98](https://github.com/Chewieez/brewlog/pull/98))
 
 ## Intent & Why
 Authenticated baristas often switch between web and mobile sessions during a brew workflow. Today, `SettingsContext` only fetches `public.user_settings` on provider mount or auth changes, leaving other active sessions with stale units, timer mode, or date formatting until reload. Subscribing to live database changes keeps preferences synchronized immediately across open devices.
