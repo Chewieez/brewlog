@@ -115,6 +115,8 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
         return;
       }
 
+      const echoGuard = echoGuardRef.current;
+      let pendingEchoKey: string | null = null;
       try {
         const { data, error } = await supabase
           .from('user_settings')
@@ -138,16 +140,20 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
           setSettings(merged);
           persistCachedSettings(merged);
         } else if (!data) {
-          const echoKey = echoGuardRef.current.record(current);
+          pendingEchoKey = echoGuard.record(current);
           const payload = mapUserSettingsToDb(current, userId);
           const { error: upsertError } = await supabase.from('user_settings').upsert(payload);
           if (upsertError) {
-            echoGuardRef.current.release(echoKey);
+            echoGuard.release(pendingEchoKey);
+            pendingEchoKey = null;
             console.error('Failed to sync settings to Supabase:', upsertError);
             captureSyncError('settings', 'insert', upsertError);
           }
         }
       } catch (err) {
+        if (pendingEchoKey !== null) {
+          echoGuard.release(pendingEchoKey);
+        }
         console.error('Failed to sync settings with Supabase:', err);
         captureSyncError('settings', 'fetch', err);
       }
@@ -209,17 +215,18 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
       if (!supabase || !userId) {
         return;
       }
-      const echoKey = echoGuardRef.current.record(nextSettings);
+      const echoGuard = echoGuardRef.current;
+      const echoKey = echoGuard.record(nextSettings);
       try {
         const payload = mapUserSettingsToDb(nextSettings, userId);
         const { error } = await supabase.from('user_settings').upsert(payload);
         if (error) {
-          echoGuardRef.current.release(echoKey);
+          echoGuard.release(echoKey);
           console.error('Failed to sync settings to Supabase:', error);
           captureSyncError('settings', 'update', error);
         }
       } catch (err) {
-        echoGuardRef.current.release(echoKey);
+        echoGuard.release(echoKey);
         console.error(failureLabel, err);
         captureSyncError('settings', 'update', err);
       }

@@ -104,6 +104,8 @@ function isValidUserSettingsPayload(
   );
 }
 
+const pendingRemovals = new WeakMap<object, Map<string, Promise<unknown>>>();
+
 /**
  * Subscribes to Supabase Realtime INSERT and UPDATE changes on public.user_settings
  * scoped to the given userId, returning a cleanup function.
@@ -118,8 +120,10 @@ export function subscribeToUserSettings(
     return () => {};
   }
 
-  const channel = client.channel(`user_settings:${userId}`);
+  const topic = `user_settings:${userId}`;
   const filter = `user_id=eq.${userId}`;
+  let activeChannel: ReturnType<SupabaseClient<Database>["channel"]> | null = null;
+  let unsubscribed = false;
 
   const handleChange = (payload: { new?: unknown } | undefined) => {
     if (isValidUserSettingsPayload(payload?.new, userId)) {
@@ -127,32 +131,78 @@ export function subscribeToUserSettings(
     }
   };
 
-  channel
-    .on(
-      "postgres_changes",
-      { event: "INSERT", schema: "public", table: "user_settings", filter },
-      handleChange
-    )
-    .on(
-      "postgres_changes",
-      { event: "UPDATE", schema: "public", table: "user_settings", filter },
-      handleChange
-    )
-    .subscribe((status, err) => {
-      if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && onError) {
-        onError(
-          err instanceof Error
-            ? err
-            : new Error(`Settings realtime subscription ${status}`)
-        );
-      }
+  const startSubscription = () => {
+    if (unsubscribed) {
+      return;
+    }
+
+    const channel = client.channel(topic);
+    activeChannel = channel;
+
+    channel
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "user_settings", filter },
+        handleChange
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "user_settings", filter },
+        handleChange
+      )
+      .subscribe((status, err) => {
+        if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && onError) {
+          onError(
+            err instanceof Error
+              ? err
+              : new Error(`Settings realtime subscription ${status}`)
+          );
+        }
+      });
+  };
+
+  const inFlightRemoval = pendingRemovals.get(client)?.get(topic);
+  if (inFlightRemoval) {
+    void inFlightRemoval.then(() => {
+      startSubscription();
     });
+  } else {
+    startSubscription();
+  }
 
   return () => {
+    unsubscribed = true;
+    if (!activeChannel) {
+      return;
+    }
+
+    const channelToRemove = activeChannel;
+    activeChannel = null;
+
+    let removalResult: unknown;
     if (typeof client.removeChannel === "function") {
-      void client.removeChannel(channel);
-    } else if (typeof channel.unsubscribe === "function") {
-      void channel.unsubscribe();
+      removalResult = client.removeChannel(channelToRemove);
+    } else if (typeof channelToRemove.unsubscribe === "function") {
+      removalResult = channelToRemove.unsubscribe();
+    }
+
+    if (
+      removalResult &&
+      typeof (removalResult as PromiseLike<unknown>).then === "function"
+    ) {
+      let clientMap = pendingRemovals.get(client);
+      if (!clientMap) {
+        clientMap = new Map<string, Promise<unknown>>();
+        pendingRemovals.set(client, clientMap);
+      }
+      let trackedPromise: Promise<void>;
+      const clearRemoval = () => {
+        if (clientMap?.get(topic) === trackedPromise) {
+          clientMap.delete(topic);
+        }
+      };
+      trackedPromise = Promise.resolve(removalResult).then(clearRemoval, clearRemoval);
+      clientMap.set(topic, trackedPromise);
     }
   };
 }

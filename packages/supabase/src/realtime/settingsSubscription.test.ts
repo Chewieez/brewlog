@@ -274,5 +274,52 @@ describe("settingsSubscription", () => {
       unsubscribe();
       expect(channel.unsubscribe).toHaveBeenCalledTimes(1);
     });
+
+    it("waits for an in-flight removeChannel teardown on the same client and topic before resubscribing", async () => {
+      let resolveRemoval!: (value: string) => void;
+      const { client, channel } = createMockClient();
+      client.removeChannel = vi.fn(
+        () =>
+          new Promise<string>((resolve) => {
+            resolveRemoval = resolve;
+          })
+      );
+
+      const unsubscribe1 = subscribeToUserSettings(client, "user-123", vi.fn());
+      expect(client.channel).toHaveBeenCalledTimes(1);
+
+      unsubscribe1();
+      expect(client.removeChannel).toHaveBeenCalledWith(channel);
+
+      // Re-subscribe immediately while phx_leave / removeChannel is still in flight
+      const unsubscribe2 = subscribeToUserSettings(client, "user-123", vi.fn());
+      expect(client.channel).toHaveBeenCalledTimes(1);
+
+      resolveRemoval("ok");
+      await vi.waitFor(() => expect(client.channel).toHaveBeenCalledTimes(2));
+      unsubscribe2();
+    });
+
+    it("does not subscribe if unsubscribed while awaiting an in-flight removeChannel teardown", async () => {
+      let resolveRemoval!: (value: string) => void;
+      const { client } = createMockClient();
+      client.removeChannel = vi.fn(
+        () =>
+          new Promise<string>((resolve) => {
+            resolveRemoval = resolve;
+          })
+      );
+
+      const unsubscribe1 = subscribeToUserSettings(client, "user-123", vi.fn());
+      unsubscribe1();
+
+      const unsubscribe2 = subscribeToUserSettings(client, "user-123", vi.fn());
+      unsubscribe2();
+
+      resolveRemoval("ok");
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(client.channel).toHaveBeenCalledTimes(1);
+    });
   });
 });

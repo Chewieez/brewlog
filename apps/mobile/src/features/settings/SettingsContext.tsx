@@ -63,6 +63,7 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
   const userId = user?.id ?? null;
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_USER_SETTINGS);
   const [loading, setLoading] = useState<boolean>(true);
+  const [cacheHydrated, setCacheHydrated] = useState<boolean>(false);
   const settingsRef = useRef<UserSettings>(settings);
   const echoGuardRef = useRef(createSettingsEchoGuard());
 
@@ -88,12 +89,15 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
         settingsRef.current = current;
         setSettings(current);
         setLoading(false);
+        setCacheHydrated(true);
       }
 
       if (!supabase || !userId) {
         return;
       }
 
+      const echoGuard = echoGuardRef.current;
+      let pendingEchoKey: string | null = null;
       try {
         const { data, error } = await supabase
           .from('user_settings')
@@ -117,16 +121,20 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
           setSettings(merged);
           await persistCachedSettings(merged);
         } else if (!data) {
-          const echoKey = echoGuardRef.current.record(current);
+          pendingEchoKey = echoGuard.record(current);
           const payload = mapUserSettingsToDb(current, userId);
           const { error: upsertError } = await supabase.from('user_settings').upsert(payload);
           if (upsertError) {
-            echoGuardRef.current.release(echoKey);
+            echoGuard.release(pendingEchoKey);
+            pendingEchoKey = null;
             console.error('Failed to sync settings to Supabase:', upsertError);
             captureSyncError('settings', 'insert', upsertError);
           }
         }
       } catch (err) {
+        if (pendingEchoKey !== null) {
+          echoGuard.release(pendingEchoKey);
+        }
         console.error('Failed to sync settings with Supabase:', err);
         captureSyncError('settings', 'fetch', err);
       }
@@ -140,7 +148,7 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
   }, [userId]);
 
   useEffect(() => {
-    if (!supabase || !userId) {
+    if (!supabase || !userId || !cacheHydrated) {
       return;
     }
 
@@ -181,24 +189,28 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
       echoGuardRef.current = createSettingsEchoGuard();
       unsubscribe();
     };
-  }, [userId]);
+  }, [userId, cacheHydrated]);
 
   const syncSettingsToCloud = useCallback(
-    async (nextSettings: UserSettings, failureLabel: string) => {
+    async (
+      nextSettings: UserSettings,
+      failureLabel: string,
+      echoGuard = echoGuardRef.current
+    ) => {
       if (!supabase || !userId) {
         return;
       }
-      const echoKey = echoGuardRef.current.record(nextSettings);
+      const echoKey = echoGuard.record(nextSettings);
       try {
         const payload = mapUserSettingsToDb(nextSettings, userId);
         const { error } = await supabase.from('user_settings').upsert(payload);
         if (error) {
-          echoGuardRef.current.release(echoKey);
+          echoGuard.release(echoKey);
           console.error('Failed to sync settings to Supabase:', error);
           captureSyncError('settings', 'update', error);
         }
       } catch (err) {
-        echoGuardRef.current.release(echoKey);
+        echoGuard.release(echoKey);
         console.error(failureLabel, err);
         captureSyncError('settings', 'update', err);
       }
@@ -208,6 +220,7 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
 
   const updateSettings = useCallback(
     async (updates: Partial<UserSettings>) => {
+      const echoGuard = echoGuardRef.current;
       const nextSettings: UserSettings = {
         ...settingsRef.current,
         ...updates,
@@ -216,18 +229,27 @@ export const SettingsProvider: React.FC<{ children: ReactNode }> = ({ children }
       setSettings(nextSettings);
       await persistCachedSettings(nextSettings);
 
-      await syncSettingsToCloud(nextSettings, 'Failed to sync updated settings to Supabase:');
+      await syncSettingsToCloud(
+        nextSettings,
+        'Failed to sync updated settings to Supabase:',
+        echoGuard
+      );
     },
     [syncSettingsToCloud]
   );
 
   const resetToDefaults = useCallback(async () => {
+    const echoGuard = echoGuardRef.current;
     const nextSettings = DEFAULT_USER_SETTINGS;
     settingsRef.current = nextSettings;
     setSettings(nextSettings);
     await persistCachedSettings(nextSettings);
 
-    await syncSettingsToCloud(nextSettings, 'Failed to sync reset settings to Supabase:');
+    await syncSettingsToCloud(
+      nextSettings,
+      'Failed to sync reset settings to Supabase:',
+      echoGuard
+    );
   }, [syncSettingsToCloud]);
 
   const value = useMemo<SettingsContextValue>(

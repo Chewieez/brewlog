@@ -30,6 +30,12 @@ let realtimeHandlers: Record<string, (payload: any) => void> = {};
 let realtimeStatusCallback: ((status: string, err?: unknown) => void) | undefined;
 let mockChannelObj: any;
 
+const mockCaptureSyncError = vi.fn();
+
+vi.mock('../../lib/sentry', () => ({
+  captureSyncError: (...args: any[]) => mockCaptureSyncError(...args),
+}));
+
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     from: (...args: any[]) => mockFrom(...args),
@@ -733,13 +739,22 @@ describe('SettingsContext (Web)', () => {
 
     await waitFor(() => expect(realtimeStatusCallback).toBeDefined());
 
+    const socketErr = new Error('Socket disconnected');
     act(() => {
-      realtimeStatusCallback?.('CHANNEL_ERROR', new Error('Socket disconnected'));
+      realtimeStatusCallback?.('CHANNEL_ERROR', socketErr);
+      realtimeStatusCallback?.('TIMED_OUT');
     });
 
     expect(consoleErrorSpy).toHaveBeenCalledWith(
       'Settings realtime subscription error:',
       expect.objectContaining({ message: 'Socket disconnected' })
+    );
+    expect(mockCaptureSyncError).toHaveBeenNthCalledWith(1, 'settings', 'fetch', socketErr);
+    expect(mockCaptureSyncError).toHaveBeenNthCalledWith(
+      2,
+      'settings',
+      'fetch',
+      expect.objectContaining({ message: 'Settings realtime subscription TIMED_OUT' })
     );
     expect(result.current.settings).toEqual(DEFAULT_USER_SETTINGS);
     consoleErrorSpy.mockRestore();
@@ -797,6 +812,7 @@ describe('SettingsContext (Web)', () => {
     expect(result.current.settings).toEqual(DEFAULT_USER_SETTINGS);
     expect(setItemSpy).not.toHaveBeenCalled();
     expect(consoleErrorSpy).not.toHaveBeenCalled();
+    expect(mockCaptureSyncError).not.toHaveBeenCalled();
     setItemSpy.mockRestore();
     consoleErrorSpy.mockRestore();
   });
@@ -868,5 +884,262 @@ describe('SettingsContext (Web)', () => {
     });
 
     expect(result.current.settings.weightUnit).toBe('imperial');
+  });
+
+  it('skips redundant state and storage writes when remote synced fields equal local state despite differing theme', async () => {
+    localStorage.setItem(
+      WEB_SETTINGS_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_USER_SETTINGS,
+        theme: 'studio_light',
+      })
+    );
+    vi.mocked(useAuth).mockReturnValue({
+      user: { id: 'web-user-noop' } as any,
+      session: null,
+      loading: false,
+      isConfigured: true,
+      isPasswordRecovery: false,
+      authUrlError: null,
+      clearAuthUrlError: vi.fn(),
+      setIsPasswordRecovery: vi.fn(),
+      signInWithEmail: vi.fn(),
+      signUpWithEmail: vi.fn(),
+      resetPasswordForEmail: vi.fn(),
+      updatePassword: vi.fn(),
+      signOut: vi.fn(),
+    });
+
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: ({ children }) => <SettingsProvider>{children}</SettingsProvider>,
+    });
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(realtimeHandlers['postgres_changes:UPDATE']).toBeDefined());
+
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+    setItemSpy.mockClear();
+
+    act(() => {
+      realtimeHandlers['postgres_changes:UPDATE']({
+        new: {
+          user_id: 'web-user-noop',
+          weight_unit: 'metric',
+          temperature_unit: 'celsius',
+          default_timer_mode: 'free_brew',
+          date_format: 'locale',
+          created_at: '2026-12-06T00:00:00Z',
+          updated_at: '2026-12-06T00:01:00Z',
+        },
+      });
+    });
+
+    expect(setItemSpy).not.toHaveBeenCalled();
+    expect(result.current.settings.theme).toBe('studio_light');
+    setItemSpy.mockRestore();
+  });
+
+  it('releases echo guard when initSettings upsert throws so subsequent remote updates apply', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockMaybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    mockUpsert.mockRejectedValueOnce(new Error('Initial insert failed'));
+
+    vi.mocked(useAuth).mockReturnValue({
+      user: { id: 'web-user-init-err' } as any,
+      session: null,
+      loading: false,
+      isConfigured: true,
+      isPasswordRecovery: false,
+      authUrlError: null,
+      clearAuthUrlError: vi.fn(),
+      setIsPasswordRecovery: vi.fn(),
+      signInWithEmail: vi.fn(),
+      signUpWithEmail: vi.fn(),
+      resetPasswordForEmail: vi.fn(),
+      updatePassword: vi.fn(),
+      signOut: vi.fn(),
+    });
+
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: ({ children }) => <SettingsProvider>{children}</SettingsProvider>,
+    });
+
+    await waitFor(() => expect(mockUpsert).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(mockCaptureSyncError).toHaveBeenCalledWith('settings', 'fetch', expect.any(Error))
+    );
+
+    await act(async () => {
+      await result.current.updateSettings({ weightUnit: 'imperial' });
+    });
+
+    act(() => {
+      realtimeHandlers['postgres_changes:UPDATE']({
+        new: {
+          user_id: 'web-user-init-err',
+          weight_unit: 'metric',
+          temperature_unit: 'celsius',
+          default_timer_mode: 'free_brew',
+          date_format: 'locale',
+          created_at: '2026-12-06T00:00:00Z',
+          updated_at: '2026-12-06T00:01:00Z',
+        },
+      });
+    });
+
+    expect(result.current.settings.weightUnit).toBe('metric');
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('releases echo guard when updateSettings upsert rejects so subsequent remote updates apply', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockMaybeSingle.mockResolvedValueOnce({
+      data: {
+        user_id: 'web-user-upd-err',
+        weight_unit: 'metric',
+        temperature_unit: 'celsius',
+        default_timer_mode: 'free_brew',
+        date_format: 'locale',
+        created_at: '2026-12-06T00:00:00Z',
+        updated_at: '2026-12-06T00:00:00Z',
+      },
+      error: null,
+    });
+
+    vi.mocked(useAuth).mockReturnValue({
+      user: { id: 'web-user-upd-err' } as any,
+      session: null,
+      loading: false,
+      isConfigured: true,
+      isPasswordRecovery: false,
+      authUrlError: null,
+      clearAuthUrlError: vi.fn(),
+      setIsPasswordRecovery: vi.fn(),
+      signInWithEmail: vi.fn(),
+      signUpWithEmail: vi.fn(),
+      resetPasswordForEmail: vi.fn(),
+      updatePassword: vi.fn(),
+      signOut: vi.fn(),
+    });
+
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: ({ children }) => <SettingsProvider>{children}</SettingsProvider>,
+    });
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(realtimeHandlers['postgres_changes:UPDATE']).toBeDefined());
+
+    mockUpsert.mockRejectedValueOnce(new Error('Update failed'));
+    await act(async () => {
+      await result.current.updateSettings({ weightUnit: 'imperial' });
+    });
+    await act(async () => {
+      await result.current.updateSettings({ weightUnit: 'metric' });
+    });
+
+    act(() => {
+      realtimeHandlers['postgres_changes:UPDATE']({
+        new: {
+          user_id: 'web-user-upd-err',
+          weight_unit: 'imperial',
+          temperature_unit: 'celsius',
+          default_timer_mode: 'free_brew',
+          date_format: 'locale',
+          created_at: '2026-12-06T00:00:00Z',
+          updated_at: '2026-12-06T00:02:00Z',
+        },
+      });
+    });
+
+    expect(result.current.settings.weightUnit).toBe('imperial');
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('does not let a late failed upsert from a previous user release the new user echo guard', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let rejectUserAUpsert!: (err: Error) => void;
+    mockMaybeSingle.mockResolvedValue({
+      data: {
+        user_id: 'web-user-a',
+        weight_unit: 'metric',
+        temperature_unit: 'celsius',
+        default_timer_mode: 'free_brew',
+        date_format: 'locale',
+        created_at: '2026-12-06T00:00:00Z',
+        updated_at: '2026-12-06T00:00:00Z',
+      },
+      error: null,
+    });
+
+    const baseAuth = {
+      user: { id: 'web-user-a' } as any,
+      session: null,
+      loading: false,
+      isConfigured: true,
+      isPasswordRecovery: false,
+      authUrlError: null,
+      clearAuthUrlError: vi.fn(),
+      setIsPasswordRecovery: vi.fn(),
+      signInWithEmail: vi.fn(),
+      signUpWithEmail: vi.fn(),
+      resetPasswordForEmail: vi.fn(),
+      updatePassword: vi.fn(),
+      signOut: vi.fn(),
+    };
+    vi.mocked(useAuth).mockReturnValue(baseAuth);
+
+    const { result, rerender } = renderHook(() => useSettings(), {
+      wrapper: ({ children }) => <SettingsProvider>{children}</SettingsProvider>,
+    });
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    mockUpsert.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectUserAUpsert = reject;
+        })
+    );
+
+    let userAWritePromise!: Promise<void>;
+    act(() => {
+      userAWritePromise = result.current.updateSettings({ weightUnit: 'imperial' });
+    });
+
+    vi.mocked(useAuth).mockReturnValue({
+      ...baseAuth,
+      user: { id: 'web-user-b' } as any,
+    });
+    rerender();
+
+    await waitFor(() => expect(mockChannel).toHaveBeenCalledWith('user_settings:web-user-b'));
+
+    await act(async () => {
+      await result.current.updateSettings({ weightUnit: 'imperial' });
+      await result.current.updateSettings({ weightUnit: 'metric' });
+    });
+
+    await act(async () => {
+      rejectUserAUpsert(new Error('Late User A failure'));
+      await userAWritePromise;
+    });
+
+    // User B's intermediate 'imperial' echo must still be suppressed
+    act(() => {
+      realtimeHandlers['postgres_changes:UPDATE']({
+        new: {
+          user_id: 'web-user-b',
+          weight_unit: 'imperial',
+          temperature_unit: 'celsius',
+          default_timer_mode: 'free_brew',
+          date_format: 'locale',
+          created_at: '2026-12-06T00:00:00Z',
+          updated_at: '2026-12-06T00:02:00Z',
+        },
+      });
+    });
+
+    expect(result.current.settings.weightUnit).toBe('metric');
+    consoleErrorSpy.mockRestore();
   });
 });
