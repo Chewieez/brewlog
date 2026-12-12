@@ -6,7 +6,7 @@
 - **Branch**: `Chewieez/73-feat-observability-integrate-sentry-erro`
 - **Issue**: [#73](https://github.com/Chewieez/brewlog/issues/73)
 - **Pull Request**: [#76](https://github.com/Chewieez/brewlog/pull/76)
-- **Tech Stack**: React 19, React Native 0.88 (Expo SDK 58), Expo Router, Vite, TypeScript 6, `@sentry/react` v11, `@sentry/react-native` v6, `@sentry/vite-plugin`, `@brewlog/core`, `@brewlog/ui`, Vitest, Playwright E2E
+- **Tech Stack**: React 19, React Native 0.88 (Expo SDK 58), Expo Router, Vite, TypeScript 6, `@sentry/react` v11, `@sentry/react-native` v8, `@sentry/vite-plugin`, `@brewlog/core`, `@brewlog/ui`, Vitest, Playwright E2E
 
 ---
 

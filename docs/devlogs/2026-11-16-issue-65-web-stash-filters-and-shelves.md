@@ -2,6 +2,7 @@
 
 - **Date**: 2026-11-16
 - **Issue**: [#65](https://github.com/Chewieez/brewlog/issues/65)
+- **Pull Request**: [#85](https://github.com/Chewieez/brewlog/pull/85)
 - **Follow-Up Issue**: [#84](https://github.com/Chewieez/brewlog/issues/84) (Adopt `@brewlog/ui` `FilterPills` in `ReviewsView.tsx` and `RecipeCatalogList.tsx`)
 - **Branch**: `Chewieez/65-align-web-stash-bean-filters-and-shelves`
 - **Status**: Completed & Verified

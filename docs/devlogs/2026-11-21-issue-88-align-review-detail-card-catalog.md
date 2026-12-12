@@ -2,6 +2,7 @@
 
 - **Date:** 2026-11-21
 - **Issue:** [#88](https://github.com/Chewieez/brewlog/issues/88)
+- **Pull Request:** [#96](https://github.com/Chewieez/brewlog/pull/96)
 - **Branch:** `Chewieez/88-ui-mobile-web-align-review-detail-card-a`
 - **Design Spec:** [`docs/superpowers/specs/2026-11-21-issue-88-align-review-detail-card-catalog-design.md`](../superpowers/specs/2026-11-21-issue-88-align-review-detail-card-catalog-design.md)
 - **Implementation Plan:** [`docs/superpowers/plans/2026-11-21-issue-88-align-review-detail-card-catalog.md`](../superpowers/plans/2026-11-21-issue-88-align-review-detail-card-catalog.md)

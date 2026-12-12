@@ -1,6 +1,7 @@
 # Devlog: Mobile Recipe Studio Follow-Up Fixes
 
 **Date:** 2026-11-21
+**Pull Request:** [#94](https://github.com/Chewieez/brewlog/pull/94)
 **Branch:** `fix/mobile-recipe-studio-followups`
 **Base:** `main` (following up on [Phase 4 Devlog](./2026-09-21-phase-4-mobile-recipe-studio.md))
 

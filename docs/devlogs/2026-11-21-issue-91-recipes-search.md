@@ -2,6 +2,7 @@
 
 **Date:** 2026-11-21
 **Issue:** [#91](https://github.com/Chewieez/brewlog/issues/91)
+**Pull Request:** [#95](https://github.com/Chewieez/brewlog/pull/95)
 **Design Spec:** [`docs/superpowers/specs/2026-11-21-issue-91-recipes-search-design.md`](../superpowers/specs/2026-11-21-issue-91-recipes-search-design.md)
 **Implementation Plan:** [`docs/superpowers/plans/2026-11-21-issue-91-recipes-search.md`](../superpowers/plans/2026-11-21-issue-91-recipes-search.md)
 

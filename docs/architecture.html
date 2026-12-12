@@ -190,65 +190,67 @@
   <script>
     const nodes = new vis.DataSet([
       // Web Root & Entry
-      { id: 1, label: 'main.tsx\n(Web Vite Entry)', group: 'root', shape: 'box', level: 0, info: { title: 'main.tsx', type: 'Application Entrypoint', desc: 'Bootstraps the React 19 web application, imports index.css theme tokens, and renders the App component.', file: 'apps/web/src/main.tsx' } },
-      { id: 2, label: 'App.tsx\n(React Router v8)', group: 'root', shape: 'box', level: 1, info: { title: 'App.tsx', type: 'Declarative Router', desc: 'Configures React Router v8 BrowserRouter, Routes, RootLayout shell, and route tree.', file: 'apps/web/src/App.tsx' } },
-      { id: 3, label: 'AuthProvider\n(Web AuthContext.tsx)', group: 'auth', shape: 'box', level: 1, info: { title: 'AuthProvider', type: 'React Context', desc: 'Listens to live Supabase auth state changes, manages user JWT tokens, signIn, and signUp.', file: 'apps/web/src/features/auth/AuthContext.tsx' } },
+      { id: 1, label: 'main.tsx\n(Web Vite Entry)', group: 'root', shape: 'box', level: 0, info: { title: 'main.tsx', type: 'Application Entrypoint', desc: 'Initializes Sentry (initSentry), imports index.css theme tokens, and renders the React 19 App component.', file: 'apps/web/src/main.tsx' } },
+      { id: 2, label: 'App.tsx\n(Router & AppProviders)', group: 'root', shape: 'box', level: 1, info: { title: 'App.tsx', type: 'Declarative Router & Providers', desc: 'Wraps React Router v8 Routes (via wrapReactRouterRouting) in AppProviders and Sentry.ErrorBoundary with SentryFeedbackFallback.', file: 'apps/web/src/App.tsx' } },
+      { id: 3, label: 'AuthProvider\n(Web AuthContext.tsx)', group: 'auth', shape: 'box', level: 1, info: { title: 'AuthProvider', type: 'React Context', desc: 'Listens to live Supabase auth state changes, manages user JWT tokens, signIn/signUp, and binds/clears Sentry user telemetry scope.', file: 'apps/web/src/features/auth/AuthContext.tsx' } },
       { id: 7, label: 'SettingsProvider\n(Web SettingsContext.tsx)', group: 'hook', shape: 'box', level: 1, info: { title: 'Web SettingsProvider', type: 'React Context & Theme Injector', desc: 'Manages offline-first user settings (brewlog_settings_cache), injects CSS theme variables (Tactile Dark / Studio Light), and syncs with public.user_settings.', file: 'apps/web/src/features/settings/SettingsContext.tsx' } },
-      { id: 8, label: 'RootLayout.tsx\n(Web Shell & Outlet)', group: 'root', shape: 'box', level: 2, info: { title: 'RootLayout.tsx', type: 'App Shell Layout', desc: 'Mounts shared data hooks, provides persistent Header and AuthModal, and renders <Outlet context={contextValue} />.', file: 'apps/web/src/layouts/RootLayout.tsx' } },
+      { id: 23, label: 'Web Domain Contexts\n(Recipe, Beans, Equipment, Reviews)', group: 'hook', shape: 'box', level: 1, info: { title: 'Web Domain Context Providers', type: 'React Contexts & Offline Sync', desc: 'Shared AppProviders state for recipes, beans, equipment, and reviews with localStorage caches, Supabase cloud sync, and Sentry captureSyncError telemetry.', file: 'apps/web/src/App.tsx' } },
+      { id: 8, label: 'RootLayout.tsx\n(Web Shell & Outlet)', group: 'root', shape: 'box', level: 2, info: { title: 'RootLayout.tsx', type: 'App Shell Layout', desc: 'Provides persistent Header, AuthModal, and <Outlet /> shell; routes consume domain React Contexts directly.', file: 'apps/web/src/layouts/RootLayout.tsx' } },
 
       // Mobile Root & Shell
-      { id: 100, label: '_layout.tsx\n(Mobile Expo Root Stack)', group: 'root', shape: 'box', level: 0, info: { title: '_layout.tsx', type: 'Mobile Application Root', desc: 'Expo Router root layout wrapping the app with SafeAreaProvider, KeyboardProvider, AuthProvider, SettingsProvider, domain contexts, and ThemeProvider.', file: 'apps/mobile/app/_layout.tsx' } },
-      { id: 101, label: 'Mobile AuthProvider\n(AuthContext.tsx)', group: 'auth', shape: 'box', level: 1, info: { title: 'Mobile AuthContext', type: 'Mobile Auth Provider', desc: 'Manages user session, auto-refresh lifecycle, and credentials using LargeSecureStore AES-256 encryption.', file: 'apps/mobile/src/features/auth/AuthContext.tsx' } },
-      { id: 102, label: 'RecipeProvider\n(RecipeContext.tsx)', group: 'hook', shape: 'box', level: 1, info: { title: 'RecipeContext', type: 'React Context & Offline Cache', desc: 'Offline-first recipe state hydrated from AsyncStorage (@brewlog/mobile:recipes_cache) with multi-grinder settings synced to Supabase.', file: 'apps/mobile/src/features/recipes/RecipeContext.tsx' } },
+      { id: 100, label: '_layout.tsx\n(Mobile Expo Root Stack)', group: 'root', shape: 'box', level: 0, info: { title: '_layout.tsx', type: 'Mobile Application Root', desc: 'Initializes Sentry, wraps RootLayout with Sentry.wrap(), mounts SafeAreaProvider, KeyboardProvider, domain providers, ThemeProvider, and Expo Router Stack (including iOS formSheet auth/sheet).', file: 'apps/mobile/app/_layout.tsx' } },
+      { id: 101, label: 'Mobile AuthProvider\n(AuthContext.tsx)', group: 'auth', shape: 'box', level: 1, info: { title: 'Mobile AuthContext', type: 'Mobile Auth Provider', desc: 'Manages user session, Sentry telemetry scope, and credentials using LargeSecureStore AES-256 encryption.', file: 'apps/mobile/src/features/auth/AuthContext.tsx' } },
+      { id: 102, label: 'RecipeProvider\n(RecipeContext.tsx)', group: 'hook', shape: 'box', level: 1, info: { title: 'RecipeContext', type: 'React Context & Offline Cache', desc: 'Offline-first recipe state hydrated from AsyncStorage (@brewlog/mobile:recipes_cache) with multi-grinder settings, active brew guards, and Supabase sync.', file: 'apps/mobile/src/features/recipes/RecipeContext.tsx' } },
       { id: 103, label: 'StashProvider\n(StashContext.tsx)', group: 'hook', shape: 'box', level: 1, info: { title: 'StashContext', type: 'React Context & Offline Cache', desc: 'Offline-first coffee bean cellar with AsyncStorage caching (@brewlog/mobile:stash_cache), shelf partitioning, dose deduction, and Supabase sync.', file: 'apps/mobile/src/features/stash/StashContext.tsx' } },
       { id: 115, label: 'EquipmentProvider\n(EquipmentContext.tsx)', group: 'hook', shape: 'box', level: 1, info: { title: 'EquipmentContext', type: 'React Context & Offline Cache', desc: 'Offline-first equipment catalog (@brewlog/mobile:equipment_cache) tracking grinders, brewers, scales, kettles, and dial setting formats.', file: 'apps/mobile/src/features/equipment/EquipmentContext.tsx' } },
       { id: 116, label: 'ReviewsProvider\n(ReviewsContext.tsx)', group: 'hook', shape: 'box', level: 1, info: { title: 'ReviewsContext', type: 'React Context & Offline Cache', desc: 'Offline-first tasting journal (@brewlog/mobile:reviews_cache) with SCA scores, equipment snapshots, and timer handoff.', file: 'apps/mobile/src/features/reviews/ReviewsContext.tsx' } },
       { id: 117, label: 'Mobile SettingsProvider\n(SettingsContext.tsx)', group: 'hook', shape: 'box', level: 1, info: { title: 'Mobile SettingsContext', type: 'React Context & Offline Cache', desc: 'Offline-first user preferences (@brewlog/mobile:settings_cache) for theme, weight unit, temperature unit, timer mode, and date format.', file: 'apps/mobile/src/features/settings/SettingsContext.tsx' } },
-      { id: 104, label: 'Mobile Tabs\n(_layout.tsx / _layout.ios.tsx)', group: 'shared', shape: 'box', level: 2, info: { title: 'Mobile Tabs Navigator', type: 'Platform-Adaptive Tab Shell', desc: '5-tab shell using NativeTabs on iOS (_layout.ios.tsx) and animated FloatingPillTabBar on Android/cross-platform (_layout.tsx).', file: 'apps/mobile/app/(tabs)/_layout.tsx' } },
+      { id: 104, label: 'Mobile Tabs\n(_layout.tsx / _layout.ios.tsx)', group: 'shared', shape: 'box', level: 2, info: { title: 'Mobile Tabs Navigator', type: 'Platform-Adaptive Tab Shell', desc: '5-tab shell mounting static TopAppHeader, iOS NativeTabs (_layout.ios.tsx), and Android FloatingPillTabBar + in-tree AuthSheet (_layout.tsx).', file: 'apps/mobile/app/(tabs)/_layout.tsx' } },
+      { id: 124, label: 'TopAppHeader & TabScreenHeader\n(Mobile Navigation Chrome)', group: 'shared', shape: 'box', level: 3, info: { title: 'TopAppHeader & TabScreenHeader', type: 'Mobile Navigation Chrome', desc: 'Pinned static TopAppHeader (brand mark + Outfit-styled ProfileHeaderButton) paired with scrollable TabScreenHeader inline catalog CTAs.', file: 'apps/mobile/src/components/navigation/TopAppHeader.tsx' } },
 
       // Web Header & Navigation
-      { id: 4, label: 'Header.tsx\n(NavLink Nav)', group: 'shared', shape: 'box', level: 3, info: { title: 'Header.tsx', type: 'Navigation Component', desc: 'Uses NavLink for URL-based active link styling, badge counters, and barista profile avatar.', file: 'apps/web/src/components/shared/Header.tsx' } },
-      { id: 5, label: 'UserMenu.tsx\n(Profile & Settings)', group: 'shared', shape: 'box', level: 4, info: { title: 'UserMenu.tsx', type: 'User Profile Menu', desc: 'Shows active barista initials avatar badge with dropdown to navigate to /settings or Sign Out.', file: 'apps/web/src/features/auth/UserMenu.tsx' } },
+      { id: 4, label: 'Header.tsx\n(NavLink Nav)', group: 'shared', shape: 'box', level: 3, info: { title: 'Header.tsx', type: 'Navigation Component', desc: 'Clean NavLink top navigation across Timer, Bean Stash, Recipes, Equipment, and Reviews with ThemeToggle and UserMenu.', file: 'apps/web/src/components/shared/Header.tsx' } },
+      { id: 5, label: 'UserMenu.tsx\n(Profile & Settings)', group: 'shared', shape: 'box', level: 4, info: { title: 'UserMenu.tsx', type: 'User Profile Menu', desc: 'Shows barista initials avatar badge (text-accent-foreground) with font-sans dropdown actions for /settings and Sign Out.', file: 'apps/web/src/features/auth/UserMenu.tsx' } },
 
-      // Web Modals & 404
-      { id: 6, label: 'AuthModal.tsx\n(Login / Signup)', group: 'modal', shape: 'box', level: 3, info: { title: 'AuthModal.tsx', type: 'Authentication Modal', desc: 'Sign In and Create Account dialog with email verification alerts and error banners.', file: 'apps/web/src/features/auth/AuthModal.tsx' } },
+      // Web Modals, Observability & 404
+      { id: 24, label: 'ModalShell.tsx\n(Pinned Dialog Shell)', group: 'shared', shape: 'box', level: 4, info: { title: 'ModalShell.tsx', type: 'Shared Web Modal Shell', desc: 'Unified web dialog shell with pinned header/footer, scrollable form body, Escape/backdrop handling, and focus trap used across all web modals.', file: 'apps/web/src/components/shared/ModalShell.tsx' } },
+      { id: 6, label: 'AuthModal.tsx\n(Login / Signup)', group: 'modal', shape: 'box', level: 3, info: { title: 'AuthModal.tsx', type: 'Authentication Modal', desc: 'Sign In, Create Account, and Password Recovery dialog built on ModalShell with email verification alerts and error banners.', file: 'apps/web/src/features/auth/AuthModal.tsx' } },
+      { id: 25, label: 'Web Sentry & Fallback\n(sentry.ts / FeedbackFallback)', group: 'backend', shape: 'box', level: 3, info: { title: 'Web Sentry Observability', type: 'Telemetry & Error Boundary', desc: '@sentry/react v11 client with React Router tracing, error-only Session Replay, scrubPii redaction, and themed SentryFeedbackFallback UI.', file: 'apps/web/src/lib/sentry.ts' } },
       { id: 9, label: 'NotFoundRoute.tsx\n(404 Fallback)', group: 'feature', shape: 'box', level: 3, info: { title: 'NotFoundRoute.tsx', type: 'Catch-All Route', desc: 'Coffee-themed 404 page for unmatched URLs with Return to Timer button.', file: 'apps/web/src/routes/NotFoundRoute.tsx' } },
 
       // Web Feature Routes & Views
-      { id: 10, label: 'TimerRoute.tsx\n(/timer)', group: 'feature', shape: 'box', level: 3, info: { title: 'TimerRoute.tsx', type: 'Route Adapter', desc: 'Connects RootLayout outlet context to TimerView with SegmentedControl mode switcher and inline faceplate metric editing.', file: 'apps/web/src/routes/TimerRoute.tsx' } },
-      { id: 11, label: 'StashRoute.tsx\n(/stash)', group: 'feature', shape: 'box', level: 3, info: { title: 'StashRoute.tsx', type: 'Route Adapter', desc: 'Whole bean cellar inventory with resting window badges, freezer pause math, and add/edit bean modals.', file: 'apps/web/src/routes/StashRoute.tsx' } },
-      { id: 12, label: 'RecipesRoute.tsx\n(/recipes & :recipeId)', group: 'feature', shape: 'box', level: 3, info: { title: 'RecipesRoute.tsx', type: 'Route Adapter', desc: 'Master-detail recipe studio with multi-grinder dial settings and nested <Outlet /> for recipe details.', file: 'apps/web/src/routes/RecipesRoute.tsx' } },
-      { id: 13, label: 'EquipmentRoute.tsx\n(/equipment)', group: 'feature', shape: 'box', level: 3, info: { title: 'EquipmentRoute.tsx', type: 'Route Adapter', desc: 'Grinder burr settings calibration (clicks, microns, stepped numbers, stepless), brewers, scales, kettles, and other gear.', file: 'apps/web/src/routes/EquipmentRoute.tsx' } },
-      { id: 14, label: 'ReviewsRoute.tsx\n(/reviews)', group: 'feature', shape: 'box', level: 3, info: { title: 'ReviewsRoute.tsx', type: 'Route Adapter', desc: 'Master-Detail Tasting Journal with single-column Sensory Profile Inspector, in-place Review Editor, SCA 0-100 scoring, and SVG flavor wheel.', file: 'apps/web/src/routes/ReviewsRoute.tsx' } },
-      { id: 15, label: 'SettingsRoute.tsx\n(/settings)', group: 'feature', shape: 'box', level: 3, info: { title: 'SettingsRoute.tsx', type: 'Route Adapter', desc: 'Instrument calibration and preferences route with Live Preview gauge tiles, theme switcher, and unit localization controls.', file: 'apps/web/src/routes/SettingsRoute.tsx' } },
+      { id: 10, label: 'TimerRoute.tsx\n(/timer)', group: 'feature', shape: 'box', level: 3, info: { title: 'TimerRoute.tsx', type: 'Route Adapter', desc: 'Connects RecipeContext, BeansContext, and ReviewsContext to TimerView with SegmentedControl mode switcher and inline faceplate metric editing.', file: 'apps/web/src/routes/TimerRoute.tsx' } },
+      { id: 11, label: 'StashRoute.tsx\n(/stash)', group: 'feature', shape: 'box', level: 3, info: { title: 'StashRoute.tsx', type: 'Route Adapter', desc: 'Whole bean cellar inventory with Active Cellar / Freezer Vault / Archived shelves, CellarSummaryBar, dynamic FilterPills, resting badges, and ModalShell bean editor.', file: 'apps/web/src/routes/StashRoute.tsx' } },
+      { id: 12, label: 'RecipesRoute.tsx\n(/recipes & :recipeId)', group: 'feature', shape: 'box', level: 3, info: { title: 'RecipesRoute.tsx', type: 'Route Adapter', desc: 'Master-detail recipe studio with matchesRecipeSearch input, dynamic FilterPills, unified selected card borders, multi-grinder dial settings, and ModalShell RecipeBuilderModal.', file: 'apps/web/src/routes/RecipesRoute.tsx' } },
+      { id: 13, label: 'EquipmentRoute.tsx\n(/equipment)', group: 'feature', shape: 'box', level: 3, info: { title: 'EquipmentRoute.tsx', type: 'Route Adapter', desc: 'Grinder burr settings calibration, dynamic category FilterPills, favorite pinning, and ModalShell equipment editor.', file: 'apps/web/src/routes/EquipmentRoute.tsx' } },
+      { id: 14, label: 'ReviewsRoute.tsx\n(/reviews)', group: 'feature', shape: 'box', level: 3, info: { title: 'ReviewsRoute.tsx', type: 'Route Adapter', desc: 'Master-Detail Tasting Journal with unified ReviewCard snippets, dynamic method & rating FilterPills, single-sheet ReviewDetailPane, in-place editor, and readOnly SVG flavor wheel.', file: 'apps/web/src/routes/ReviewsRoute.tsx' } },
+      { id: 15, label: 'SettingsRoute.tsx\n(/settings)', group: 'feature', shape: 'box', level: 3, info: { title: 'SettingsRoute.tsx', type: 'Route Adapter', desc: 'Instrument calibration and preferences route with responsive Live Preview gauge tiles, theme switcher, and unit localization controls.', file: 'apps/web/src/routes/SettingsRoute.tsx' } },
 
       // Mobile Feature Screens & Modals
       { id: 105, label: 'Mobile Timer\n(app/(tabs)/index.tsx)', group: 'feature', shape: 'box', level: 3, info: { title: 'TimerScreen (Mobile)', type: 'Primary Instrument Tab', desc: 'Interactive brew timer with ActiveBeanPill, recipe stages, Free Brew stopwatch, haptic chime cues, and post-brew 1-tap dose deduction.', file: 'apps/mobile/app/(tabs)/index.tsx' } },
-      { id: 106, label: 'Stash Tab\n(StashCatalogScreen.tsx)', group: 'feature', shape: 'box', level: 3, info: { title: 'StashCatalogScreen', type: 'Cellar Catalog Screen', desc: 'Browses whole bean inventory across Active Cellar, Deep Freeze, and Archive shelves with search and filter chips.', file: 'apps/mobile/src/features/stash/screens/StashCatalogScreen.tsx' } },
-      { id: 107, label: 'Recipes Tab\n(RecipesCatalogScreen.tsx)', group: 'feature', shape: 'box', level: 3, info: { title: 'RecipesCatalogScreen', type: 'Recipe Catalog Screen', desc: 'Browses preset and custom brew recipes with method pills, multi-grinder settings, and builder CTA.', file: 'apps/mobile/src/features/recipes/screens/RecipesCatalogScreen.tsx' } },
-      { id: 118, label: 'Equipment Tab\n(EquipmentCatalogScreen.tsx)', group: 'feature', shape: 'box', level: 3, info: { title: 'EquipmentCatalogScreen', type: 'Equipment Catalog Screen', desc: 'Browses grinders, brewers, scales, kettles, and accessories with category filter chips and favorite toggles.', file: 'apps/mobile/src/features/equipment/screens/EquipmentCatalogScreen.tsx' } },
-      { id: 119, label: 'Reviews Tab\n(ReviewsCatalogScreen.tsx)', group: 'feature', shape: 'box', level: 3, info: { title: 'ReviewsCatalogScreen', type: 'Reviews & Tasting Journal Screen', desc: 'Browses tasting logs with ReviewsSummaryBar, equipment snapshots, SCA scores, and navigation to detail/modal screens.', file: 'apps/mobile/src/features/reviews/screens/ReviewsCatalogScreen.tsx' } },
+      { id: 106, label: 'Stash Tab\n(StashCatalogScreen.tsx)', group: 'feature', shape: 'box', level: 3, info: { title: 'StashCatalogScreen', type: 'Cellar Catalog Screen', desc: 'Browses whole bean inventory across Active Cellar, Freezer Vault, and Archived shelves with search and dynamic @brewlog/ui FilterPills.', file: 'apps/mobile/src/features/stash/screens/StashCatalogScreen.tsx' } },
+      { id: 107, label: 'Recipes Tab\n(RecipesCatalogScreen.tsx)', group: 'feature', shape: 'box', level: 3, info: { title: 'RecipesCatalogScreen', type: 'Recipe Catalog Screen', desc: 'Browses preset and custom brew recipes with matchesRecipeSearch bar, dynamic FilterPills (MethodFilterBar), tactile Reanimated card press, and builder CTA.', file: 'apps/mobile/src/features/recipes/screens/RecipesCatalogScreen.tsx' } },
+      { id: 118, label: 'Equipment Tab\n(EquipmentCatalogScreen.tsx)', group: 'feature', shape: 'box', level: 3, info: { title: 'EquipmentCatalogScreen', type: 'Equipment Catalog Screen', desc: 'Browses grinders, brewers, scales, kettles, and accessories with dynamic FilterPills and favorite toggles.', file: 'apps/mobile/src/features/equipment/screens/EquipmentCatalogScreen.tsx' } },
+      { id: 119, label: 'Reviews Tab\n(ReviewsCatalogScreen.tsx)', group: 'feature', shape: 'box', level: 3, info: { title: 'ReviewsCatalogScreen', type: 'Reviews & Tasting Journal Screen', desc: 'Browses tasting logs with aligned 5-part ReviewCard items, dynamic method & rating FilterPills, and @brewlog/core search/filter helpers.', file: 'apps/mobile/src/features/reviews/screens/ReviewsCatalogScreen.tsx' } },
+      { id: 127, label: 'ReviewDetailScreen.tsx\n(app/reviews/[id].tsx)', group: 'feature', shape: 'box', level: 3, info: { title: 'ReviewDetailScreen', type: 'Dynamic Review Detail Route', desc: 'Single-sheet tasting log detail with title-first header, BREW AGAIN timer handoff, Hero SCA banner, readOnly flavor wheel toggle, and 10-attribute matrix.', file: 'apps/mobile/src/features/reviews/screens/ReviewDetailScreen.tsx' } },
       { id: 108, label: 'BeanDetailScreen.tsx\n(app/stash/[id].tsx)', group: 'feature', shape: 'box', level: 3, info: { title: 'BeanDetailScreen', type: 'Dynamic Detail Route', desc: 'Displays origin info, roast date, remaining weight, resting timeline, dose steppers, and Brew with this Bean handoff.', file: 'apps/mobile/src/features/stash/screens/BeanDetailScreen.tsx' } },
       { id: 109, label: 'BeanModalScreen.tsx\n(app/stash/modal.tsx)', group: 'modal', shape: 'box', level: 3, info: { title: 'BeanModalScreen', type: 'Modal Bag Creator / Editor', desc: 'Full-featured modal with weight presets, custom rest days, roast date input, freezer toggle, and safe area handling.', file: 'apps/mobile/src/features/stash/screens/BeanModalScreen.tsx' } },
-      { id: 120, label: 'RecipeBuilderScreen.tsx\n(app/recipe/builder.tsx)', group: 'modal', shape: 'box', level: 3, info: { title: 'RecipeBuilderScreen', type: 'Modal Recipe Studio', desc: 'Full CRUD modal for custom brew recipes, stage timeline editing, and multi-grinder dial settings.', file: 'apps/mobile/src/features/recipes/screens/RecipeBuilderScreen.tsx' } },
+      { id: 120, label: 'RecipeBuilderScreen.tsx\n(app/recipe/builder.tsx)', group: 'modal', shape: 'box', level: 3, info: { title: 'RecipeBuilderScreen', type: 'Modal Recipe Studio', desc: 'Full CRUD modal for custom brew recipes, stage timeline editing, preset duplicate guard, and multi-grinder dial settings.', file: 'apps/mobile/src/features/recipes/screens/RecipeBuilderScreen.tsx' } },
       { id: 121, label: 'EquipmentModalScreen.tsx\n(app/equipment/modal.tsx)', group: 'modal', shape: 'box', level: 3, info: { title: 'EquipmentModalScreen', type: 'Modal Equipment Editor', desc: 'Add/edit modal for grinders, brewers, scales, kettles, and dial setting formats with dirty-form guards.', file: 'apps/mobile/src/features/equipment/screens/EquipmentModalScreen.tsx' } },
       { id: 122, label: 'ReviewModalScreen.tsx\n(app/reviews/modal.tsx)', group: 'modal', shape: 'box', level: 3, info: { title: 'ReviewModalScreen', type: 'Modal Review Editor', desc: 'Full CRUD tasting review modal with 10-attribute SCA sliders, 3-tier SVG flavor wheel, and equipment snapshot tracking.', file: 'apps/mobile/src/features/reviews/screens/ReviewModalScreen.tsx' } },
       { id: 123, label: 'SettingsModalScreen\n(app/settings/modal.tsx)', group: 'modal', shape: 'box', level: 3, info: { title: 'SettingsModalScreen', type: 'Modal Preferences Screen', desc: 'Native preferences modal for theme selection (System/Dark/Light), weight/temp units, default timer mode, and date format.', file: 'apps/mobile/app/settings/modal.tsx' } },
+      { id: 125, label: 'AuthSheet / auth/sheet.tsx\n(Platform-Adaptive Auth)', group: 'modal', shape: 'box', level: 3, info: { title: 'Platform-Adaptive Auth Sheet', type: 'iOS formSheet & Android Overlay', desc: 'iOS presents native Expo Router formSheet (app/auth/sheet.tsx) with grabber; Android uses in-tree AuthSheet.tsx with PanResponder drag (ADR 006) and shared AuthSheetContent.', file: 'apps/mobile/app/auth/sheet.tsx' } },
+      { id: 126, label: 'Mobile Sentry\n(sentry.ts)', group: 'backend', shape: 'box', level: 3, info: { title: 'Mobile Sentry Observability', type: 'Telemetry & Route Tracing', desc: '@sentry/react-native v8 client with Sentry.expoRouterIntegration(), sendDefaultPii: false, and scrubPii filtering.', file: 'apps/mobile/src/lib/sentry.ts' } },
 
       // Design System (@brewlog/ui) & Sub-Components
-      { id: 20, label: 'ScaFlavorWheelSvg.tsx\n(Pure Polar SVG Wheel)', group: 'subcomp', shape: 'ellipse', level: 4, info: { title: 'ScaFlavorWheelSvg.tsx', type: 'Interactive Vector Graphic', desc: 'Pure React + SVG polar trigonometry rendering 3 concentric tiers of SCA flavor descriptors across web and mobile.', file: 'apps/web/src/features/reviews/ScaFlavorWheelSvg.tsx' } },
-      { id: 22, label: '@brewlog/ui\n(Primitives & Dynamic Themes)', group: 'subcomp', shape: 'ellipse', level: 4, info: { title: '@brewlog/ui', type: 'Cross-Platform Design System', desc: 'Platform-split primitives (Button, Card, Badge, Input, MetricTile, SegmentedControl) + ThemeProvider, useTheme, makeStyles, and freshness resolvers.', file: 'packages/ui/src/theme/theme.ts' } },
+      { id: 20, label: 'ScaFlavorWheelSvg.tsx\n(Pure Polar SVG Wheel)', group: 'subcomp', shape: 'ellipse', level: 4, info: { title: 'ScaFlavorWheelSvg.tsx', type: 'Interactive Vector Graphic', desc: 'Pure React + SVG polar trigonometry rendering 3 concentric tiers of SCA flavor descriptors across web and mobile (supports readOnly inspection).', file: 'apps/web/src/features/reviews/ScaFlavorWheelSvg.tsx' } },
+      { id: 22, label: '@brewlog/ui\n(Primitives & Dynamic Themes)', group: 'subcomp', shape: 'ellipse', level: 4, info: { title: '@brewlog/ui', type: 'Cross-Platform Design System', desc: 'Platform-split primitives (Button, Card, Badge, Input, MetricTile, SegmentedControl, FilterPills) + ThemeProvider, useTheme, makeStyles, and freshness resolvers.', file: 'packages/ui/src/theme/theme.ts' } },
 
       // Mobile Sub-Components & Storage
       { id: 110, label: 'BeanCard.tsx\n(Cellar Card & Badges)', group: 'subcomp', shape: 'ellipse', level: 4, info: { title: 'BeanCard.tsx', type: 'Cellar UI Component', desc: 'Renders bean metadata, presentation-resolved freshness status badges, remaining weight progress bar, and 44pt touch targets.', file: 'apps/mobile/src/features/stash/components/BeanCard.tsx' } },
       { id: 111, label: 'CellarSummaryBar.tsx\n(Inventory Stats)', group: 'subcomp', shape: 'ellipse', level: 4, info: { title: 'CellarSummaryBar.tsx', type: 'Cellar UI Component', desc: 'Summary bar displaying total active bags, total cellared mass in localized units, and peak-window counts.', file: 'apps/mobile/src/features/stash/components/CellarSummaryBar.tsx' } },
       { id: 112, label: 'ActiveBeanPill.tsx\n(Timer Pill & Detach)', group: 'subcomp', shape: 'ellipse', level: 4, info: { title: 'ActiveBeanPill.tsx', type: 'Timer UI Component', desc: 'Compact chassis pill atop TimerHero displaying roaster, bean name, remaining weight, and detach action.', file: 'apps/mobile/src/features/stash/components/ActiveBeanPill.tsx' } },
       { id: 114, label: 'AsyncStorage Caches\n(@brewlog/mobile:*_cache)', group: 'backend', shape: 'box', level: 4, info: { title: 'AsyncStorage Offline Caches', type: 'Local Cache Store', desc: 'Zero-latency offline persistence storing serialized JSON caches for stash, recipes, equipment, reviews, and user settings.', file: '@react-native-async-storage/async-storage' } },
-
-      // Web Hooks Layer
-      { id: 30, label: 'useAuth.ts\n(Session Hook)', group: 'hook', shape: 'diamond', level: 4, info: { title: 'useAuth.ts', type: 'Custom React Hook', desc: 'Exposes active user object, session, and signIn / signUp methods.', file: 'apps/web/src/features/auth/AuthContext.tsx' } },
-      { id: 31, label: 'useBeans.ts\n(Cloud Stash Hook)', group: 'hook', shape: 'diamond', level: 4, info: { title: 'useBeans.ts', type: 'Custom React Hook', desc: 'Performs real-time CRUD on public.beans in Supabase PostgreSQL with optimistic local updates and localStorage fallback.', file: 'apps/web/src/features/stash/useBeans.ts' } },
-      { id: 32, label: 'useReviews.ts\n(Reviews Hook)', group: 'hook', shape: 'diamond', level: 4, info: { title: 'useReviews.ts', type: 'Custom React Hook', desc: 'Fetches, creates, updates, and deletes tasting logs, SCA scores, and equipment snapshots in public.tasting_logs.', file: 'apps/web/src/features/reviews/useReviews.ts' } },
 
       // Core Monorepo Package (@brewlog/core) & Domain Utilities
       { id: 40, label: 'calculator.ts\n(Dose Scaler & Scores)', group: 'core', shape: 'hexagon', level: 5, info: { title: 'calculator.ts', type: 'Domain Algorithms', desc: 'Pure math: brew ratios, proportional scaling, split-to-stage conversion, and official SCA 0-100 scoring formula.', file: 'packages/core/src/calculator.ts' } },
@@ -257,6 +259,8 @@
       { id: 43, label: 'types.ts\n(TypeScript Models)', group: 'core', shape: 'hexagon', level: 5, info: { title: 'types.ts', type: 'Shared Type Definitions', desc: 'Pure domain models for Bean, Equipment, BrewRecipe, RecipeGrinderSetting, BrewStage, TastingLog, and UserSettings.', file: 'packages/core/src/types.ts' } },
       { id: 44, label: 'conversions.ts\n(Units & Date Formatters)', group: 'core', shape: 'hexagon', level: 5, info: { title: 'conversions.ts', type: 'Pure Domain Formatters', desc: 'Pure unit conversion math (gramsToOz, celsiusToFahrenheit) and localized telemetry formatters (formatWeight, formatTemperature, formatDisplayDate).', file: 'packages/core/src/conversions.ts' } },
       { id: 113, label: 'restingUtils.ts\n(Resting Engine Math)', group: 'core', shape: 'hexagon', level: 5, info: { title: 'restingUtils.ts', type: 'Pure Domain Algorithms', desc: 'Presentation-decoupled days-off-roast calculation, freezer pause math, thaw offsets, and resting curves (resting, peak, aging, past-peak).', file: 'packages/core/src/restingUtils.ts' } },
+      { id: 45, label: 'recipeSearch.ts & reviewsUtils.ts\n(Search, Filters & SCA Tiers)', group: 'core', shape: 'hexagon', level: 5, info: { title: 'recipeSearch.ts & reviewsUtils.ts', type: 'Pure Catalog & SCA Helpers', desc: 'Shared cross-platform search (matchesRecipeSearch, matchesReviewSearch), dynamic FilterPills options, and getScaTierInfo scoring tiers.', file: 'packages/core/src/reviewsUtils.ts' } },
+      { id: 46, label: 'telemetry/\n(scrubPii & classifySyncError)', group: 'core', shape: 'hexagon', level: 5, info: { title: 'Core Telemetry Utilities', type: 'Pure Privacy & Sync Helpers', desc: 'Recursive PII/secret/URL query redaction (scrubPii) and offline-vs-database sync error classification (classifySyncError).', file: 'packages/core/src/telemetry/scrubPii.ts' } },
 
       // Hardware & Cloud Backend
       { id: 50, label: 'audio.ts\n(Web Audio API)', group: 'backend', shape: 'box', level: 4, info: { title: 'audio.ts', type: 'Hardware Synthesizer', desc: 'Zero-asset Web Audio API oscillator synthesizing pure acoustic bell tones and 3-2-1 countdown ticks.', file: 'apps/web/src/lib/audio.ts' } },
@@ -267,12 +271,20 @@
     const edges = new vis.DataSet([
       // Web App Tree & Router
       { from: 1, to: 2, arrows: 'to' },
+      { from: 1, to: 25, arrows: 'to', label: 'initSentry()' },
       { from: 2, to: 3, arrows: 'to' },
       { from: 2, to: 7, arrows: 'to' },
+      { from: 2, to: 23, arrows: 'to', label: '<AppProviders>' },
+      { from: 2, to: 25, arrows: 'to', label: 'ErrorBoundary' },
       { from: 2, to: 8, arrows: 'to', label: '<RootLayout />' },
       { from: 8, to: 4, arrows: 'to' },
       { from: 4, to: 5, arrows: 'to' },
       { from: 8, to: 6, arrows: 'to' },
+      { from: 6, to: 24, arrows: 'to' },
+      { from: 11, to: 24, arrows: 'to' },
+      { from: 12, to: 24, arrows: 'to' },
+      { from: 13, to: 24, arrows: 'to' },
+      { from: 14, to: 24, arrows: 'to' },
 
       // Web Declarative Routes
       { from: 8, to: 10, arrows: 'to', label: '/timer' },
@@ -291,14 +303,20 @@
       { from: 14, to: 22, arrows: 'to' },
       { from: 14, to: 20, arrows: 'to' },
       { from: 15, to: 22, arrows: 'to' },
+      { from: 25, to: 46, dashes: true, arrows: 'to' },
 
-      // Web Layout Shell to Data Hooks
-      { from: 8, to: 30, arrows: 'to' },
-      { from: 8, to: 31, arrows: 'to' },
-      { from: 8, to: 32, arrows: 'to' },
+      // Web Routes to Contexts & Audio
+      { from: 10, to: 23, arrows: 'to' },
+      { from: 11, to: 23, arrows: 'to' },
+      { from: 12, to: 23, arrows: 'to' },
+      { from: 13, to: 23, arrows: 'to' },
+      { from: 14, to: 23, arrows: 'to' },
+      { from: 23, to: 25, arrows: 'to', label: 'captureSyncError' },
+      { from: 3, to: 25, arrows: 'to', label: 'setTelemetryUser' },
       { from: 10, to: 50, arrows: 'to' },
 
       // Mobile Root Stack to Providers & Shell
+      { from: 100, to: 126, arrows: 'to', label: 'Sentry.wrap()' },
       { from: 100, to: 101, arrows: 'to', label: '<AuthProvider>' },
       { from: 100, to: 117, arrows: 'to', label: '<SettingsProvider>' },
       { from: 100, to: 102, arrows: 'to', label: '<RecipeProvider>' },
@@ -312,9 +330,13 @@
       { from: 100, to: 120, arrows: 'to', label: 'app/recipe/builder' },
       { from: 100, to: 121, arrows: 'to', label: 'app/equipment/modal' },
       { from: 100, to: 122, arrows: 'to', label: 'app/reviews/modal' },
+      { from: 100, to: 127, arrows: 'to', label: 'app/reviews/[id]' },
       { from: 100, to: 123, arrows: 'to', label: 'app/settings/modal' },
+      { from: 100, to: 125, arrows: 'to', label: 'app/auth/sheet' },
 
-      // Mobile Tabs to Screens
+      // Mobile Tabs to Chrome & Screens
+      { from: 104, to: 124, arrows: 'to' },
+      { from: 104, to: 125, arrows: 'to', label: 'Android AuthSheet' },
       { from: 104, to: 105, arrows: 'to', label: 'tab: timer' },
       { from: 104, to: 106, arrows: 'to', label: 'tab: stash' },
       { from: 104, to: 107, arrows: 'to', label: 'tab: recipes' },
@@ -324,6 +346,11 @@
       // Mobile Sub-Components & Screens
       { from: 106, to: 110, arrows: 'to' },
       { from: 106, to: 111, arrows: 'to' },
+      { from: 106, to: 22, arrows: 'to' },
+      { from: 107, to: 22, arrows: 'to' },
+      { from: 118, to: 22, arrows: 'to' },
+      { from: 119, to: 22, arrows: 'to' },
+      { from: 127, to: 22, arrows: 'to' },
       { from: 105, to: 112, arrows: 'to' },
       { from: 105, to: 103, arrows: 'to', label: 'Deduct Dose' },
       { from: 108, to: 103, arrows: 'to', label: 'Archive/Freeze/Brew' },
@@ -331,6 +358,7 @@
       { from: 120, to: 102, arrows: 'to', label: 'Save Recipe' },
       { from: 121, to: 115, arrows: 'to', label: 'Save Equipment' },
       { from: 122, to: 116, arrows: 'to', label: 'Save Review' },
+      { from: 127, to: 105, arrows: 'to', label: 'Brew Again' },
       { from: 123, to: 117, arrows: 'to', label: 'Update Settings' },
 
       // Domain Utilities to Screens & Cards
@@ -340,28 +368,36 @@
       { from: 113, to: 43, dashes: true, arrows: 'to' },
       { from: 15, to: 44, dashes: true, arrows: 'to' },
       { from: 123, to: 44, dashes: true, arrows: 'to' },
+      { from: 12, to: 45, dashes: true, arrows: 'to' },
+      { from: 14, to: 45, dashes: true, arrows: 'to' },
+      { from: 107, to: 45, dashes: true, arrows: 'to' },
+      { from: 119, to: 45, dashes: true, arrows: 'to' },
+      { from: 127, to: 45, dashes: true, arrows: 'to' },
+      { from: 126, to: 46, dashes: true, arrows: 'to' },
 
-      // Mobile Storage & Cloud Sync
+      // Mobile Storage, Telemetry & Cloud Sync
+      { from: 101, to: 126, arrows: 'to', label: 'setTelemetryUser' },
+      { from: 102, to: 114, arrows: 'to' },
       { from: 103, to: 114, arrows: 'to', label: 'Offline Cache' },
       { from: 115, to: 114, arrows: 'to' },
       { from: 116, to: 114, arrows: 'to' },
       { from: 117, to: 114, arrows: 'to' },
+      { from: 102, to: 51, arrows: 'to' },
       { from: 103, to: 51, arrows: 'to', label: 'Supabase Sync' },
       { from: 115, to: 51, arrows: 'to' },
       { from: 116, to: 51, arrows: 'to' },
       { from: 117, to: 51, arrows: 'to' },
       { from: 103, to: 43, dashes: true, arrows: 'to' },
 
-      // Hooks to Supabase Client
+      // Web Contexts to Supabase Client
+      { from: 3, to: 51, arrows: 'to' },
       { from: 7, to: 51, arrows: 'to' },
-      { from: 30, to: 51, arrows: 'to' },
-      { from: 31, to: 51, arrows: 'to' },
-      { from: 32, to: 51, arrows: 'to' },
+      { from: 23, to: 51, arrows: 'to' },
 
       // Supabase Client to PostgreSQL Cloud
       { from: 51, to: 52, arrows: 'to;from', label: 'Real-time WebSocket / SQL' },
 
-      // Views / Hooks to Core Package
+      // Views / Contexts to Core Package
       { from: 10, to: 40, dashes: true, arrows: 'to' },
       { from: 10, to: 44, dashes: true, arrows: 'to' },
       { from: 11, to: 40, dashes: true, arrows: 'to' },
@@ -370,7 +406,7 @@
       { from: 14, to: 40, dashes: true, arrows: 'to' },
       { from: 14, to: 41, dashes: true, arrows: 'to' },
       { from: 20, to: 41, dashes: true, arrows: 'to' },
-      { from: 31, to: 43, dashes: true, arrows: 'to' },
+      { from: 23, to: 43, dashes: true, arrows: 'to' },
     ]);
 
     const container = document.getElementById('network-canvas');

@@ -2,6 +2,7 @@
 
 - **Date:** 2026-11-24
 - **Issue:** [#87](https://github.com/Chewieez/brewlog/issues/87)
+- **Pull Request:** [#97](https://github.com/Chewieez/brewlog/pull/97)
 - **Branch:** `Chewieez/87-ui-web-align-selected-recipe-review-card`
 - **Design Spec:** [`docs/superpowers/specs/2026-11-21-issue-87-align-selected-card-and-user-menu-design.md`](../superpowers/specs/2026-11-21-issue-87-align-selected-card-and-user-menu-design.md)
 - **Implementation Plan:** [`docs/superpowers/plans/2026-11-21-issue-87-align-selected-card-and-user-menu.md`](../superpowers/plans/2026-11-21-issue-87-align-selected-card-and-user-menu.md)
