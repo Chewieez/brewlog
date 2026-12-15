@@ -18,6 +18,7 @@ import {
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../auth/AuthContext';
 import { captureSyncError } from '../../lib/sentry';
+import { useWatchLibrarySync } from './useWatchLibrarySync';
 
 const STORAGE_KEY = '@brewlog/custom_recipes';
 /**
@@ -469,6 +470,8 @@ export const RecipeProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     () => [...customRecipes, ...DEFAULT_PRESET_RECIPES],
     [customRecipes]
   );
+
+  useWatchLibrarySync(recipes, loading);
 
   const value = useMemo<RecipeContextValue>(
     () => ({
