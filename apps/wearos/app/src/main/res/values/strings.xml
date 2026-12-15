@@ -1,0 +1,5 @@
+<resources>
+  <string name="app_name">BrewLog</string>
+  <string name="notification_channel_timer">Active Brew Timer</string>
+  <string name="notification_channel_sync">Phone Brew Alerts</string>
+</resources>
