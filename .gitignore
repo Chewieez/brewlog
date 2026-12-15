@@ -13,8 +13,8 @@ out/
 # Expo / React Native
 .expo/
 web-build/
-android/
-ios/
+/apps/mobile/android/
+/apps/mobile/ios/
 *.orig.*
 
 # Environment & Secrets (NEVER COMMIT SECRETS)
