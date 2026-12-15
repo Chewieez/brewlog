@@ -295,5 +295,40 @@ describe('useMobileBrewTimer', () => {
     });
     expect(result.current.splits).toEqual([]);
   });
+
+  it('applies remote state silently without tap haptics or replaying past stage chimes', () => {
+    const { result } = renderHook(() => useMobileBrewTimer(recipe, 'recipe'));
+
+    const remoteSplits = [
+      { id: 'sp-1', second: 45, intervalSeconds: 45, label: 'Bloom', tag: 'bloom' as const },
+    ];
+
+    act(() => {
+      result.current.applyRemoteState({
+        elapsedMs: 50000,
+        isRunning: true,
+        isFinished: false,
+        splits: remoteSplits,
+      });
+    });
+
+    expect(result.current.elapsedSeconds).toBe(50);
+    expect(result.current.isRunning).toBe(true);
+    expect(result.current.isFinished).toBe(false);
+    expect(result.current.currentStageIndex).toBe(1);
+    expect(result.current.splits).toEqual(remoteSplits);
+    expect(mobileFeedback.triggerHapticTap).not.toHaveBeenCalled();
+    expect(mobileFeedback.triggerHapticStageTransition).not.toHaveBeenCalled();
+    expect(mobileFeedback.playChime).not.toHaveBeenCalled();
+
+    // Advance 25s to reach stage 2 (startSecond = 75); should trigger stage 2 chime once
+    act(() => {
+      vi.advanceTimersByTime(25000);
+    });
+    expect(result.current.elapsedSeconds).toBe(75);
+    expect(result.current.currentStageIndex).toBe(2);
+    expect(mobileFeedback.triggerHapticStageTransition).toHaveBeenCalledTimes(1);
+    expect(mobileFeedback.playChime).toHaveBeenCalledTimes(1);
+  });
 });
 

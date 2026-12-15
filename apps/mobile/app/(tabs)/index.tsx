@@ -13,6 +13,7 @@ import {
   SplitTag,
   splitsToRecipeStages,
   BrewRecipe,
+  WatchCommandPayload,
 } from '@brewlog/core';
 import { makeStyles, useTheme } from '@brewlog/ui';
 import { useRecipes } from '../../src/features/recipes/RecipeContext';
@@ -21,6 +22,7 @@ import { useOptionalStash } from '../../src/features/stash/StashContext';
 import { useOptionalEquipment } from '../../src/features/equipment/EquipmentContext';
 import { ActiveBeanPill } from '../../src/features/stash/components/ActiveBeanPill';
 import { useMobileBrewTimer } from '../../src/hooks/useMobileBrewTimer';
+import { useWatchTimerSync } from '../../src/hooks/useWatchTimerSync';
 import { CollapsibleCalculator } from '../../src/components/timer/CollapsibleCalculator';
 import { SegmentedControl } from '@brewlog/ui';
 import { TimerHero } from '../../src/components/timer/TimerHero';
@@ -94,15 +96,80 @@ export default function TimerScreen() {
     currentStage,
     totalProgress,
     splits = [],
-    recordSplit = () => {},
+    recordSplit = () => [],
     removeSplit = () => {},
-    toggleTimer,
+    start,
     reset: baseReset,
     toggleMute,
     pause,
+    applyRemoteState,
+    getElapsedMs,
   } = useMobileBrewTimer(currentRecipe, timerMode);
 
   const isFinished = timerIsFinished || isFreeBrewFinished;
+
+  const handleRemoteWatchCommand = useCallback(
+    (command: WatchCommandPayload) => {
+      const extrapolatedElapsedMs = command.session.isRunning
+        ? command.session.elapsedMs + Math.max(0, Date.now() - command.session.updatedAtEpochMs)
+        : command.session.elapsedMs;
+
+      if (command.action === 'reset') {
+        applyRemoteState({
+          elapsedMs: 0,
+          isRunning: false,
+          isFinished: false,
+          splits: [],
+        });
+        setIsFreeBrewFinished(false);
+        return;
+      }
+
+      if (command.action === 'finish') {
+        if (command.session.mode === 'free_brew') {
+          applyRemoteState({
+            elapsedMs: extrapolatedElapsedMs,
+            isRunning: false,
+            isFinished: false,
+            splits: command.session.splits,
+          });
+          setIsFreeBrewFinished(true);
+        } else {
+          applyRemoteState({
+            elapsedMs: extrapolatedElapsedMs,
+            isRunning: false,
+            isFinished: true,
+            splits: command.session.splits,
+          });
+        }
+        return;
+      }
+
+      applyRemoteState({
+        elapsedMs: extrapolatedElapsedMs,
+        isRunning: command.session.isRunning,
+        isFinished: command.session.isFinished,
+        splits: command.session.splits,
+      });
+      if (!command.session.isFinished) {
+        setIsFreeBrewFinished(false);
+      }
+    },
+    [applyRemoteState]
+  );
+
+  const { notifyWatchAction } = useWatchTimerSync({
+    mode: timerMode,
+    recipe: currentRecipe,
+    elapsedSeconds,
+    isRunning,
+    isFinished,
+    splits,
+    weightUnit: settings.weightUnit,
+    temperatureUnit: settings.temperatureUnit,
+    getElapsedMs,
+    onRemoteCommand: handleRemoteWatchCommand,
+  });
 
   const hasHydratedSettingsRef = useRef(!settingsContext?.loading);
 
@@ -118,7 +185,25 @@ export default function TimerScreen() {
   const reset = useCallback(() => {
     baseReset();
     setIsFreeBrewFinished(false);
-  }, [baseReset]);
+    notifyWatchAction('reset', {
+      isRunning: false,
+      isFinished: false,
+      elapsedMs: 0,
+      splits: [],
+    });
+  }, [baseReset, notifyWatchAction]);
+
+  const handleToggleTimer = useCallback(() => {
+    if (isRunning) {
+      pause();
+      notifyWatchAction('pause', { isRunning: false, isFinished: false });
+    } else if (isFinished) {
+      reset();
+    } else {
+      start();
+      notifyWatchAction('start', { isRunning: true, isFinished: false });
+    }
+  }, [isRunning, isFinished, pause, reset, start, notifyWatchAction]);
 
   const isBrewActive = isRunning || (elapsedSeconds > 0 && !isFinished);
 
@@ -249,10 +334,21 @@ export default function TimerScreen() {
     pause?.();
     mobileFeedback.triggerHapticBrewComplete();
     setIsFreeBrewFinished(true);
+    notifyWatchAction('finish', { isRunning: false, isFinished: true });
+  };
+
+  const handleRecordSplit = () => {
+    const nextSplits = recordSplit();
+    notifyWatchAction('record_split', {
+      splits: Array.isArray(nextSplits) ? nextSplits : splits,
+    });
   };
 
   const handleTagSplit = (tag: SplitTag, label: string) => {
-    recordSplit(label, tag);
+    const nextSplits = recordSplit(label, tag);
+    notifyWatchAction('record_split', {
+      splits: Array.isArray(nextSplits) ? nextSplits : splits,
+    });
   };
 
   const handleSaveAsRecipe = () => {
@@ -344,7 +440,7 @@ export default function TimerScreen() {
         isMuted={isMuted}
         currentStageTargetWater={currentStage?.targetWaterWeightGrams || 0}
         doseGrams={currentDose}
-        onToggleTimer={toggleTimer}
+        onToggleTimer={handleToggleTimer}
         onReset={reset}
         onToggleMute={toggleMute}
         totalProgress={totalProgress}
@@ -352,7 +448,7 @@ export default function TimerScreen() {
         onChangeWater={handleApplyWater}
         onChangeRatio={timerMode === 'free_brew' ? handleApplyRatio : undefined}
         mode={timerMode}
-        onSplit={() => recordSplit()}
+        onSplit={handleRecordSplit}
         onTagSplit={handleTagSplit}
         onFinish={handleFinishBrew}
         weightUnit={settings.weightUnit}

@@ -14,13 +14,20 @@ export interface UseMobileBrewTimerReturn {
   totalProgress: number;
   stageProgress: number;
   splits: BrewSplit[];
-  recordSplit: (label?: string, tag?: SplitTag) => void;
+  recordSplit: (label?: string, tag?: SplitTag) => BrewSplit[];
   removeSplit: (id: string) => void;
   start: () => void;
   pause: () => void;
   reset: () => void;
   toggleTimer: () => void;
   toggleMute: () => void;
+  applyRemoteState: (opts: {
+    elapsedMs: number;
+    isRunning: boolean;
+    isFinished: boolean;
+    splits: BrewSplit[];
+  }) => void;
+  getElapsedMs: () => number;
 }
 
 const defaultFallbackStage: BrewStage = {
@@ -45,6 +52,10 @@ export const useMobileBrewTimer = (
 
   const startTimeRef = useRef<number>(0);
   const accumulatedMsRef = useRef<number>(0);
+  const isRunningRef = useRef<boolean>(isRunning);
+  isRunningRef.current = isRunning;
+  const splitsRef = useRef<BrewSplit[]>(splits);
+  splitsRef.current = splits;
   const recipeRef = useRef<BrewRecipe>(recipe);
   recipeRef.current = recipe;
 
@@ -164,6 +175,7 @@ export const useMobileBrewTimer = (
     setIsRunning(false);
     setElapsedSeconds(0);
     setIsFinished(false);
+    splitsRef.current = [];
     setSplits([]);
     accumulatedMsRef.current = 0;
     lastReportedSecondRef.current = -1;
@@ -171,25 +183,31 @@ export const useMobileBrewTimer = (
     lastTickedSecondRef.current = -1;
   }, []);
 
-  const recordSplit = useCallback((label?: string, tag?: SplitTag) => {
+  const recordSplit = useCallback((label?: string, tag?: SplitTag): BrewSplit[] => {
     const id = `split-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    setSplits((prev) => {
-      const lastSplitSecond = prev.length > 0 ? prev[prev.length - 1].second : 0;
-      const intervalSeconds = Math.max(0, elapsedSeconds - lastSplitSecond);
-      const newSplit: BrewSplit = {
-        id,
-        second: elapsedSeconds,
-        intervalSeconds,
-        label: label || `Split ${prev.length + 1}`,
-        tag: tag || 'custom',
-      };
-      return [...prev, newSplit];
-    });
+    const prev = splitsRef.current;
+    const lastSplitSecond = prev.length > 0 ? prev[prev.length - 1].second : 0;
+    const intervalSeconds = Math.max(0, elapsedSeconds - lastSplitSecond);
+    const newSplit: BrewSplit = {
+      id,
+      second: elapsedSeconds,
+      intervalSeconds,
+      label: label || `Split ${prev.length + 1}`,
+      tag: tag || 'custom',
+    };
+    const nextSplits = [...prev, newSplit];
+    splitsRef.current = nextSplits;
+    setSplits(nextSplits);
     mobileFeedback.triggerHapticTap();
+    return nextSplits;
   }, [elapsedSeconds]);
 
   const removeSplit = useCallback((id: string) => {
-    setSplits((prev) => prev.filter((s) => s.id !== id));
+    setSplits((prev) => {
+      const next = prev.filter((s) => s.id !== id);
+      splitsRef.current = next;
+      return next;
+    });
     mobileFeedback.triggerHapticTap();
   }, []);
 
@@ -206,6 +224,46 @@ export const useMobileBrewTimer = (
   const toggleMute = useCallback(() => {
     mobileFeedback.triggerHapticTap();
     setIsMuted((prev) => !prev);
+  }, []);
+
+  const applyRemoteState = useCallback(
+    (opts: { elapsedMs: number; isRunning: boolean; isFinished: boolean; splits: BrewSplit[] }) => {
+      const clampedMs = Math.max(0, opts.elapsedMs);
+      const elapsedSec = Math.floor(clampedMs / 1000);
+      accumulatedMsRef.current = clampedMs;
+      startTimeRef.current = performance.now() - clampedMs;
+
+      if (clampedMs === 0 && !opts.isRunning && !opts.isFinished) {
+        lastReportedSecondRef.current = -1;
+        lastChimedStageRef.current = -1;
+        lastTickedSecondRef.current = -1;
+      } else {
+        lastReportedSecondRef.current = elapsedSec;
+        lastTickedSecondRef.current = elapsedSec;
+        let maxStartedStage = -1;
+        const stages = recipeRef.current.stages;
+        for (let i = 0; i < stages.length; i++) {
+          if (stages[i].startSecond <= elapsedSec) {
+            maxStartedStage = i;
+          }
+        }
+        lastChimedStageRef.current = maxStartedStage;
+      }
+
+      splitsRef.current = opts.splits;
+      setSplits(opts.splits);
+      setElapsedSeconds(elapsedSec);
+      setIsFinished(opts.isFinished);
+      setIsRunning(opts.isRunning && !opts.isFinished);
+    },
+    []
+  );
+
+  const getElapsedMs = useCallback((): number => {
+    if (isRunningRef.current) {
+      return Math.max(0, performance.now() - startTimeRef.current);
+    }
+    return Math.max(0, accumulatedMsRef.current);
   }, []);
 
   return {
@@ -227,5 +285,7 @@ export const useMobileBrewTimer = (
     reset,
     toggleTimer,
     toggleMute,
+    applyRemoteState,
+    getElapsedMs,
   };
 };
