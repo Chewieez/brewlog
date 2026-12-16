@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.lazy.AutoCenteringParams
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -40,7 +41,7 @@ fun HomeScreen(
   onStartFreeBrew: () -> Unit,
   onSelectRecipe: (WatchRecipe) -> Unit,
 ) {
-  val listState = rememberScalingLazyListState()
+  val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
 
   ScreenScaffold(
     scrollState = listState,
@@ -55,6 +56,7 @@ fun HomeScreen(
         .background(BrewLogWearColors.Canvas)
         .testTag("home_list"),
       contentPadding = PaddingValues(horizontal = 12.dp, vertical = 28.dp),
+      autoCentering = AutoCenteringParams(itemIndex = 0),
       verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       if (activeSession != null && !activeSession.isFinished) {

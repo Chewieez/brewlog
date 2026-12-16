@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.SwitchButtonDefaults
 import androidx.wear.compose.material3.Text
@@ -69,20 +70,26 @@ fun ActiveBrewScreen(
 
   val scrollState = rememberScrollState()
 
-  BoxWithConstraints(
+  ScreenScaffold(
+    scrollState = scrollState,
     modifier = Modifier
       .fillMaxSize()
       .background(BrewLogWearColors.Canvas),
   ) {
-    val viewportHeight = maxHeight
-    val compactViewport = viewportHeight < 210.dp
-    val clockFontSize = if (compactViewport) 28.sp else 34.sp
-
-    Column(
+    BoxWithConstraints(
       modifier = Modifier
         .fillMaxSize()
-        .verticalScroll(scrollState),
+        .background(BrewLogWearColors.Canvas),
     ) {
+      val viewportHeight = maxHeight
+      val compactViewport = viewportHeight < 210.dp
+      val clockFontSize = if (compactViewport) 28.sp else 34.sp
+
+      Column(
+        modifier = Modifier
+          .fillMaxSize()
+          .verticalScroll(scrollState),
+      ) {
       Box(
         modifier = Modifier
           .fillMaxWidth()
@@ -351,6 +358,7 @@ fun ActiveBrewScreen(
         }
         Spacer(modifier = Modifier.height(20.dp))
       }
+    }
     }
   }
 }

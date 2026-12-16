@@ -79,6 +79,8 @@ class BrewTimerEngine(
   private var lastCountdownSecond: Int = -1
   private var lastRemoteTimestampEpochMs: Long = 0L
 
+  fun currentTimeEpochMs(): Long = clock.currentTimeEpochMs()
+
   fun startStandalone(
     recipe: WatchRecipe,
     mode: WatchBrewMode,

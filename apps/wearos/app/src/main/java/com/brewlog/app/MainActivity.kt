@@ -1,6 +1,7 @@
 package com.brewlog.app
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -23,6 +24,7 @@ import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import com.brewlog.app.datalayer.IncomingCommandOutcome
 import com.brewlog.app.model.WatchBrewMode
+import com.brewlog.app.model.WatchContractJson
 import com.brewlog.app.service.BrewTimerForegroundService
 import com.brewlog.app.theme.BrewLogWearTheme
 import com.brewlog.app.timer.BrewTimerUnits
@@ -76,9 +78,8 @@ class MainActivity : ComponentActivity() {
     ambientObserver = androidx.wear.ambient.AmbientLifecycleObserver(this, ambientCallback)
     lifecycle.addObserver(ambientObserver)
 
-    if (intent?.getBooleanExtra(BrewTimerForegroundService.EXTRA_OPEN_ACTIVE_BREW, false) == true) {
-      openActiveBrewTrigger.intValue += 1
-    }
+    ensureNotificationPermissionRequested()
+    handleIncomingIntent(intent)
 
     setContent {
       val library by app.recipeRepository.libraryState.collectAsState()
@@ -94,6 +95,7 @@ class MainActivity : ComponentActivity() {
       LaunchedEffect(openTrigger) {
         if (openTrigger > 0 && app.timerEngine.state.value != null) {
           navController.navigate(ROUTE_ACTIVE_BREW) {
+            popUpTo(ROUTE_HOME)
             launchSingleTop = true
           }
         }
@@ -102,12 +104,22 @@ class MainActivity : ComponentActivity() {
       LaunchedEffect(timerState?.sessionId, timerState?.isPhoneLinkedSession) {
         val current = timerState ?: return@LaunchedEffect
         if (current.isPhoneLinkedSession && !current.isFinished) {
+          ensureNotificationPermissionRequested()
           BrewTimerForegroundService.startOrSync(this@MainActivity)
           if (navController.currentDestination?.route != ROUTE_ACTIVE_BREW) {
             navController.navigate(ROUTE_ACTIVE_BREW) {
+              popUpTo(ROUTE_HOME)
               launchSingleTop = true
             }
           }
+        }
+      }
+
+      LaunchedEffect(timerState) {
+        val route = navController.currentDestination?.route
+        if (timerState == null && (route == ROUTE_ACTIVE_BREW || route == ROUTE_BREW_COMPLETE)) {
+          BrewTimerForegroundService.stop(this@MainActivity)
+          navController.popBackStack(ROUTE_HOME, inclusive = false)
         }
       }
 
@@ -262,6 +274,26 @@ class MainActivity : ComponentActivity() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
+    handleIncomingIntent(intent)
+  }
+
+  private fun handleIncomingIntent(intent: Intent?) {
+    if (intent == null) return
+    if (intent.action == BrewTimerForegroundService.ACTION_SWITCH_TO_PHONE_BREW) {
+      val rawPending = intent.getStringExtra(BrewTimerForegroundService.EXTRA_PENDING_COMMAND_JSON)
+      if (!rawPending.isNullOrEmpty()) {
+        val pending = WatchContractJson.decodeCommandPayloadOrNull(rawPending)
+        if (pending != null) {
+          app.phoneSyncCoordinator.confirmSwitchToPhoneBrew(pending)
+          getSystemService(NotificationManager::class.java)
+            ?.cancel(BrewTimerForegroundService.NOTIFICATION_ID_SYNC)
+          BrewTimerForegroundService.startOrSync(this)
+          openActiveBrewTrigger.intValue += 1
+        }
+      }
+      return
+    }
+
     if (intent.getBooleanExtra(BrewTimerForegroundService.EXTRA_OPEN_ACTIVE_BREW, false)) {
       openActiveBrewTrigger.intValue += 1
     }
@@ -275,6 +307,8 @@ class MainActivity : ComponentActivity() {
       if (outcome is IncomingCommandOutcome.NotifyHeadsUp) {
         BrewTimerForegroundService.startOrSync(this@MainActivity)
         openActiveBrewTrigger.intValue += 1
+      } else if (outcome is IncomingCommandOutcome.SessionResetByPhone) {
+        BrewTimerForegroundService.stop(this@MainActivity)
       }
     }
   }

@@ -62,6 +62,9 @@ class WearDataLayerService : WearableListenerService() {
           pendingCommandJson = encodedPending,
         )
       }
+      is IncomingCommandOutcome.SessionResetByPhone -> {
+        BrewTimerForegroundService.stop(this)
+      }
       IncomingCommandOutcome.Ignored -> Unit
     }
   }

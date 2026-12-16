@@ -3,18 +3,15 @@ package com.brewlog.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,8 +20,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.lazy.AutoCenteringParams
+import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.ListHeader
+import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.brewlog.app.model.WatchRecipe
 import com.brewlog.app.model.WatchTempUnit
@@ -43,125 +46,132 @@ fun PreBrewScreen(
   temperatureUnit: WatchTempUnit,
   onStartBrew: () -> Unit,
 ) {
-  val scrollState = rememberScrollState()
+  val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
 
-  BoxWithConstraints(
+  ScreenScaffold(
+    scrollState = listState,
     modifier = Modifier
       .fillMaxSize()
       .background(BrewLogWearColors.Canvas),
   ) {
-    val viewportHeight = maxHeight
-
-    Column(
+    ScalingLazyColumn(
+      state = listState,
       modifier = Modifier
         .fillMaxSize()
-        .verticalScroll(scrollState),
+        .background(BrewLogWearColors.Canvas),
+      contentPadding = PaddingValues(horizontal = 14.dp, vertical = 22.dp),
+      autoCentering = AutoCenteringParams(itemIndex = 0),
+      verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-      Column(
-        modifier = Modifier
-          .fillMaxWidth()
-          .heightIn(min = viewportHeight)
-          .padding(horizontal = 16.dp, vertical = 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-      ) {
-        Text(
-          text = "${formatBrewMethodLabel(recipe.brewMethod)} • ${formatTimerClock(recipe.totalTimeSeconds)}",
-          color = BrewLogWearColors.ForegroundSecondary,
-          fontSize = 11.sp,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-          text = recipe.name,
-          color = BrewLogWearColors.Foreground,
-          fontSize = 15.sp,
-          fontWeight = FontWeight.SemiBold,
-          textAlign = TextAlign.Center,
-          maxLines = 2,
-          overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-          text = "${formatWatchWeight(recipe.coffeeDoseGrams, weightUnit)} -> ${formatWatchWeight(recipe.waterAmountGrams, weightUnit)}",
-          color = BrewLogWearColors.Accent,
-          style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 14.sp),
-          maxLines = 1,
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        Button(
-          onClick = onStartBrew,
-          modifier = Modifier.fillMaxWidth(),
-          colors = ButtonDefaults.buttonColors(
-            containerColor = BrewLogWearColors.Accent,
-            contentColor = BrewLogWearColors.Canvas,
-          ),
+      item(key = "pre_brew_hero") {
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
         ) {
           Text(
-            text = "Start Brew",
-            fontWeight = FontWeight.Bold,
-            fontSize = 14.sp,
+            text = "${formatBrewMethodLabel(recipe.brewMethod)} • ${formatTimerClock(recipe.totalTimeSeconds)}",
+            color = BrewLogWearColors.ForegroundSecondary,
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
+          Spacer(modifier = Modifier.height(4.dp))
+          Text(
+            text = recipe.name,
+            color = BrewLogWearColors.Foreground,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+          )
+          Spacer(modifier = Modifier.height(4.dp))
+          Text(
+            text = "${formatWatchWeight(recipe.coffeeDoseGrams, weightUnit)} -> ${formatWatchWeight(recipe.waterAmountGrams, weightUnit)}",
+            color = BrewLogWearColors.Accent,
+            style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 14.sp),
+            maxLines = 1,
+          )
+          Spacer(modifier = Modifier.height(8.dp))
+          Button(
+            onClick = onStartBrew,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+              containerColor = BrewLogWearColors.Accent,
+              contentColor = BrewLogWearColors.Canvas,
+            ),
+          ) {
+            Text(
+              text = "Start Brew",
+              fontWeight = FontWeight.Bold,
+              fontSize = 14.sp,
+            )
+          }
         }
       }
 
-      Column(
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-      ) {
+      item(key = "spec_ratio") {
         SpecRow(label = "Ratio", value = "1:${String.format(Locale.US, "%.1f", recipe.ratio)}")
+      }
+      item(key = "spec_temp") {
         SpecRow(
           label = "Temp",
           value = formatWatchTemperature(recipe.waterTempCelsius, temperatureUnit),
         )
+      }
+      item(key = "spec_grind") {
         SpecRow(label = "Grind", value = recipe.grindSize)
+      }
+      item(key = "spec_stages") {
         SpecRow(label = "Stages", value = "${recipe.stages.size}")
+      }
 
-        if (recipe.stages.isNotEmpty()) {
-          Spacer(modifier = Modifier.height(4.dp))
-          Text(
-            text = "Stages",
-            color = BrewLogWearColors.ForegroundSecondary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-          )
-          for (stage in recipe.stages) {
-            Row(
-              modifier = Modifier
-                .fillMaxWidth()
-                .background(BrewLogWearColors.Panel, RoundedCornerShape(10.dp))
-                .border(1.dp, BrewLogWearColors.PanelBorder, RoundedCornerShape(10.dp))
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Column(modifier = Modifier.weight(1f)) {
-                Text(
-                  text = stage.name,
-                  color = BrewLogWearColors.Foreground,
-                  fontSize = 12.sp,
-                  fontWeight = FontWeight.Medium,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                  text = formatTimerClock(stage.startSecond),
-                  color = BrewLogWearColors.ForegroundMuted,
-                  style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 11.sp),
-                )
-              }
-              Text(
-                text = formatWatchWeight(stage.targetWaterWeightGrams, weightUnit),
-                color = BrewLogWearColors.Accent,
-                style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 12.sp),
-              )
-            }
+      if (recipe.stages.isNotEmpty()) {
+        item(key = "stages_header") {
+          ListHeader {
+            Text(
+              text = "Stages",
+              color = BrewLogWearColors.ForegroundSecondary,
+              fontSize = 11.sp,
+              fontWeight = FontWeight.Medium,
+            )
           }
         }
-        Spacer(modifier = Modifier.height(20.dp))
+
+        items(recipe.stages, key = { it.id }) { stage ->
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .background(BrewLogWearColors.Panel, RoundedCornerShape(10.dp))
+              .border(1.dp, BrewLogWearColors.PanelBorder, RoundedCornerShape(10.dp))
+              .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = stage.name,
+                color = BrewLogWearColors.Foreground,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              Text(
+                text = formatTimerClock(stage.startSecond),
+                color = BrewLogWearColors.ForegroundMuted,
+                style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 11.sp),
+              )
+            }
+            Text(
+              text = formatWatchWeight(stage.targetWaterWeightGrams, weightUnit),
+              color = BrewLogWearColors.Accent,
+              style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 12.sp),
+            )
+          }
+        }
       }
     }
   }
@@ -175,7 +185,7 @@ private fun SpecRow(label: String, value: String) {
       .background(BrewLogWearColors.Panel, RoundedCornerShape(8.dp))
       .border(1.dp, BrewLogWearColors.PanelBorder, RoundedCornerShape(8.dp))
       .padding(horizontal = 10.dp, vertical = 6.dp),
-    horizontalArrangement = Arrangement.SpaceBetween,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(
@@ -185,9 +195,11 @@ private fun SpecRow(label: String, value: String) {
     )
     Text(
       text = value,
+      modifier = Modifier.weight(1f),
       color = BrewLogWearColors.Foreground,
       fontSize = 11.sp,
       fontWeight = FontWeight.Medium,
+      textAlign = TextAlign.End,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )

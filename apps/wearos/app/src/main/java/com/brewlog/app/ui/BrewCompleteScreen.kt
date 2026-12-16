@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.brewlog.app.model.WatchBrewMode
 import com.brewlog.app.model.formatTimerClock
@@ -35,15 +36,23 @@ fun BrewCompleteScreen(
   onDone: () -> Unit,
   onBrewAgain: () -> Unit,
 ) {
-  Column(
+  val scrollState = rememberScrollState()
+
+  ScreenScaffold(
+    scrollState = scrollState,
     modifier = Modifier
       .fillMaxSize()
-      .background(BrewLogWearColors.Canvas)
-      .verticalScroll(rememberScrollState())
-      .padding(horizontal = 16.dp, vertical = 22.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.Center,
+      .background(BrewLogWearColors.Canvas),
   ) {
+    Column(
+      modifier = Modifier
+        .fillMaxSize()
+        .background(BrewLogWearColors.Canvas)
+        .verticalScroll(scrollState)
+        .padding(horizontal = 16.dp, vertical = 22.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.Center,
+    ) {
     Text(
       text = "Brew Complete",
       color = BrewLogWearColors.StatusSuccess,
@@ -98,5 +107,6 @@ fun BrewCompleteScreen(
         fontSize = 13.sp,
       )
     }
+  }
   }
 }

@@ -107,6 +107,8 @@ export default function TimerScreen() {
   } = useMobileBrewTimer(currentRecipe, timerMode);
 
   const isFinished = timerIsFinished || isFreeBrewFinished;
+  const suppressNextNaturalFinishRef = useRef(false);
+  const prevTimerFinishedRef = useRef(timerIsFinished);
 
   const handleRemoteWatchCommand = useCallback(
     (command: WatchCommandPayload) => {
@@ -115,6 +117,7 @@ export default function TimerScreen() {
         : command.session.elapsedMs;
 
       if (command.action === 'reset') {
+        suppressNextNaturalFinishRef.current = false;
         applyRemoteState({
           elapsedMs: 0,
           isRunning: false,
@@ -135,6 +138,7 @@ export default function TimerScreen() {
           });
           setIsFreeBrewFinished(true);
         } else {
+          suppressNextNaturalFinishRef.current = true;
           applyRemoteState({
             elapsedMs: extrapolatedElapsedMs,
             isRunning: false,
@@ -145,6 +149,9 @@ export default function TimerScreen() {
         return;
       }
 
+      if (command.session.isFinished && command.session.mode === 'recipe') {
+        suppressNextNaturalFinishRef.current = true;
+      }
       applyRemoteState({
         elapsedMs: extrapolatedElapsedMs,
         isRunning: command.session.isRunning,
@@ -170,6 +177,24 @@ export default function TimerScreen() {
     getElapsedMs,
     onRemoteCommand: handleRemoteWatchCommand,
   });
+
+  useEffect(() => {
+    const wasFinished = prevTimerFinishedRef.current;
+    prevTimerFinishedRef.current = timerIsFinished;
+    if (!wasFinished && timerIsFinished) {
+      if (suppressNextNaturalFinishRef.current) {
+        suppressNextNaturalFinishRef.current = false;
+        return;
+      }
+      if (timerMode === 'recipe') {
+        notifyWatchAction('finish', {
+          isRunning: false,
+          isFinished: true,
+          elapsedMs: currentRecipe.totalTimeSeconds * 1000,
+        });
+      }
+    }
+  }, [timerIsFinished, timerMode, currentRecipe.totalTimeSeconds, notifyWatchAction]);
 
   const hasHydratedSettingsRef = useRef(!settingsContext?.loading);
 

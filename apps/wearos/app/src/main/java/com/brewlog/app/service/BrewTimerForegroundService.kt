@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -20,7 +21,6 @@ import androidx.wear.ongoing.Status
 import com.brewlog.app.BrewLogWearApplication
 import com.brewlog.app.R
 import com.brewlog.app.model.WatchBrewMode
-import com.brewlog.app.model.WatchContractJson
 import com.brewlog.app.model.formatTimerClock
 import com.brewlog.app.timer.BrewTimerUiState
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
 class BrewTimerForegroundService : Service() {
   private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   private var tickerJob: Job? = null
+  private var wakeLock: PowerManager.WakeLock? = null
   private var lastPublishedSecond: Int = -1
   private var lastPublishedRunning: Boolean? = null
 
@@ -46,40 +47,23 @@ class BrewTimerForegroundService : Service() {
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     val app = application as? BrewLogWearApplication
     if (app == null) {
-      stopSelf()
+      promoteFallbackAndStop()
       return START_NOT_STICKY
     }
 
-    when (intent?.action) {
-      ACTION_STOP_SERVICE -> {
-        stopTickerAndService()
-        return START_NOT_STICKY
-      }
-      ACTION_SWITCH_TO_PHONE_BREW -> {
-        val rawPending = intent.getStringExtra(EXTRA_PENDING_COMMAND_JSON)
-        if (!rawPending.isNullOrEmpty()) {
-          val pending = WatchContractJson.decodeCommandPayloadOrNull(rawPending)
-          if (pending != null) {
-            app.phoneSyncCoordinator.confirmSwitchToPhoneBrew(pending)
-            val manager = getSystemService(NotificationManager::class.java)
-            manager?.cancel(NOTIFICATION_ID_SYNC)
-            startActivity(
-              buildOpenActiveBrewIntent(this).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-              }
-            )
-          }
-        }
-      }
+    if (intent?.action == ACTION_STOP_SERVICE) {
+      promoteFallbackAndStop()
+      return START_NOT_STICKY
     }
 
     val state = app.timerEngine.state.value
     if (state == null || state.isFinished) {
-      stopTickerAndService()
+      promoteFallbackAndStop()
       return START_NOT_STICKY
     }
 
     promoteToForeground(state)
+    updateWakeLock(state.isRunning && !state.isFinished)
     ensureTickerRunning(app)
     return START_STICKY
   }
@@ -94,6 +78,7 @@ class BrewTimerForegroundService : Service() {
           stopTickerAndService()
           break
         }
+        updateWakeLock(current.isRunning && !current.isFinished)
         if (current.elapsedSeconds != lastPublishedSecond || current.isRunning != lastPublishedRunning) {
           updateOngoingNotification(current)
         }
@@ -106,7 +91,15 @@ class BrewTimerForegroundService : Service() {
     val notification = buildOngoingNotification(this, state)
     lastPublishedSecond = state.elapsedSeconds
     lastPublishedRunning = state.isRunning
+    startForegroundCompat(notification)
+  }
 
+  private fun promoteFallbackAndStop() {
+    startForegroundCompat(buildStoppingNotification(this))
+    stopTickerAndService()
+  }
+
+  private fun startForegroundCompat(notification: Notification) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
       ServiceCompat.startForeground(
         this,
@@ -127,14 +120,47 @@ class BrewTimerForegroundService : Service() {
     manager.notify(NOTIFICATION_ID_ONGOING, buildOngoingNotification(this, state))
   }
 
+  private fun updateWakeLock(shouldHold: Boolean) {
+    if (shouldHold) {
+      val existing = wakeLock
+      if (existing == null) {
+        val powerManager = getSystemService(PowerManager::class.java) ?: return
+        wakeLock = powerManager.newWakeLock(
+          PowerManager.PARTIAL_WAKE_LOCK,
+          WAKE_LOCK_TAG,
+        ).apply {
+          setReferenceCounted(false)
+          acquire(MAX_WAKE_LOCK_MS)
+        }
+      } else if (!existing.isHeld) {
+        existing.acquire(MAX_WAKE_LOCK_MS)
+      }
+    } else {
+      releaseWakeLock()
+    }
+  }
+
+  private fun releaseWakeLock() {
+    val lock = wakeLock ?: return
+    if (lock.isHeld) {
+      try {
+        lock.release()
+      } catch (_: Exception) {
+        // Already released
+      }
+    }
+  }
+
   private fun stopTickerAndService() {
     tickerJob?.cancel()
     tickerJob = null
+    releaseWakeLock()
     ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
     stopSelf()
   }
 
   override fun onDestroy() {
+    releaseWakeLock()
     serviceScope.cancel()
     super.onDestroy()
   }
@@ -154,6 +180,8 @@ class BrewTimerForegroundService : Service() {
     const val EXTRA_PENDING_COMMAND_JSON = "pending_command_json"
 
     private const val TICK_INTERVAL_MS = 200L
+    private const val WAKE_LOCK_TAG = "BrewLog:BrewTimerWakeLock"
+    private const val MAX_WAKE_LOCK_MS = 4 * 60 * 60 * 1000L
 
     fun ensureChannels(context: Context) {
       val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -188,11 +216,8 @@ class BrewTimerForegroundService : Service() {
     }
 
     fun stop(context: Context) {
-      val intent = Intent(context, BrewTimerForegroundService::class.java).apply {
-        action = ACTION_STOP_SERVICE
-      }
       try {
-        context.startService(intent)
+        context.stopService(Intent(context, BrewTimerForegroundService::class.java))
       } catch (_: Exception) {
         // Service not running
       }
@@ -231,13 +256,10 @@ class BrewTimerForegroundService : Service() {
       ensureChannels(context)
       if (!hasNotificationPermission(context)) return
 
-      val switchIntent = PendingIntent.getService(
+      val switchIntent = PendingIntent.getActivity(
         context,
         202,
-        Intent(context, BrewTimerForegroundService::class.java).apply {
-          action = ACTION_SWITCH_TO_PHONE_BREW
-          putExtra(EXTRA_PENDING_COMMAND_JSON, pendingCommandJson)
-        },
+        buildSwitchToPhoneBrewIntent(context, pendingCommandJson),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
 
@@ -252,6 +274,15 @@ class BrewTimerForegroundService : Service() {
 
       context.getSystemService(NotificationManager::class.java)
         ?.notify(NOTIFICATION_ID_SYNC, notification)
+    }
+
+    private fun buildStoppingNotification(context: Context): Notification {
+      return NotificationCompat.Builder(context, CHANNEL_TIMER)
+        .setSmallIcon(R.drawable.ic_brewlog_status)
+        .setContentTitle(context.getString(R.string.app_name))
+        .setContentText("Brew timer stopped")
+        .setOngoing(false)
+        .build()
     }
 
     private fun buildOngoingNotification(context: Context, state: BrewTimerUiState): Notification {
@@ -301,6 +332,18 @@ class BrewTimerForegroundService : Service() {
       return Intent().apply {
         setClassName(context.packageName, "com.brewlog.app.MainActivity")
         putExtra(EXTRA_OPEN_ACTIVE_BREW, true)
+        addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+      }
+    }
+
+    private fun buildSwitchToPhoneBrewIntent(
+      context: Context,
+      pendingCommandJson: String,
+    ): Intent {
+      return Intent().apply {
+        setClassName(context.packageName, "com.brewlog.app.MainActivity")
+        action = ACTION_SWITCH_TO_PHONE_BREW
+        putExtra(EXTRA_PENDING_COMMAND_JSON, pendingCommandJson)
         addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
       }
     }

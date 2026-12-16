@@ -19,6 +19,7 @@ import com.brewlog.app.timer.BrewTimerEngine
 import com.brewlog.app.timer.TimerClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -211,5 +212,85 @@ class PhoneSyncCoordinatorTest {
     coordinator.clearSessionLocal()
     assertTrue(sender.sent.isEmpty())
     assertNull(coordinator.timerEngine.state.value)
+  }
+
+  @Test
+  fun ignoresStaleActiveSessionAfterDoneClearedSessionLocally() {
+    val (coordinator, performer, _) = createCoordinator()
+    val startJson = WatchContractJson.encodeCommandPayload(
+      phoneCommand(WatchTimerAction.START, "phone-stale-1").let {
+        it.copy(session = it.session.copy(mode = WatchBrewMode.FREE_BREW, updatedAtEpochMs = 1_700_000_000_000L))
+      }
+    )
+
+    val first = coordinator.handleIncomingCommand(startJson)
+    assertTrue(first is IncomingCommandOutcome.NotifyHeadsUp)
+    coordinator.finishFromWatch()
+    coordinator.clearSessionLocal()
+    performer.cues.clear()
+
+    // Re-delivering the same /brewlog/active_session DataItem on MainActivity.onResume must not resurrect it
+    val replay = coordinator.handleIncomingCommand(startJson)
+    assertTrue(replay is IncomingCommandOutcome.Ignored)
+    assertNull(coordinator.timerEngine.state.value)
+    assertTrue(performer.cues.isEmpty())
+  }
+
+  @Test
+  fun ignoresExpiredRecipeStartWhenIdle() {
+    val storage = File(tempFolder.root, "synced_recipes_expired.json")
+    val repo = RecipeRepository(
+      assetOpener = { FileInputStream(File("src/main/assets/preset_recipes.json")) },
+      storageFile = storage,
+    )
+    val performer = RecordingPerformer()
+    val hapticEngine = BrewHapticEngine(performer)
+    // Clock is 300s after command updatedAtEpochMs, well past sampleRecipe.totalTimeSeconds (210s)
+    val clock = FakeClock(realtimeMs = 10_000L, epochMs = 1_700_000_300_000L)
+    val timerEngine = BrewTimerEngine(hapticEngine, clock)
+    val coordinator = PhoneSyncCoordinator(repo, timerEngine, hapticEngine, RecordingSender())
+
+    val outcome = coordinator.handleIncomingCommand(
+      WatchContractJson.encodeCommandPayload(phoneCommand(WatchTimerAction.START, "phone-expired-1"))
+    )
+
+    assertTrue(outcome is IncomingCommandOutcome.Ignored)
+    assertNull(timerEngine.state.value)
+    assertTrue(performer.cues.isEmpty())
+  }
+
+  @Test
+  fun phoneResetClearsPhoneLinkedSessionAndStopsTimer() {
+    val (coordinator, _, _) = createCoordinator()
+    coordinator.handleIncomingCommand(
+      WatchContractJson.encodeCommandPayload(phoneCommand(WatchTimerAction.START, "phone-reset-1"))
+    )
+    assertNotNull(coordinator.timerEngine.state.value)
+
+    val resetPayload = phoneCommand(WatchTimerAction.RESET, "phone-reset-1").let {
+      it.copy(session = it.session.copy(updatedAtEpochMs = 1_700_000_005_000L))
+    }
+    val outcome = coordinator.handleIncomingCommand(WatchContractJson.encodeCommandPayload(resetPayload))
+
+    assertTrue(outcome is IncomingCommandOutcome.SessionResetByPhone)
+    assertNull(coordinator.timerEngine.state.value)
+  }
+
+  @Test
+  fun deduplicatesDualMessageAndDataDeliveryDuringStandaloneConflict() {
+    val (coordinator, performer, _) = createCoordinator()
+    coordinator.timerEngine.startStandalone(sampleRecipe, WatchBrewMode.RECIPE)
+    performer.cues.clear()
+
+    val startJson = WatchContractJson.encodeCommandPayload(
+      phoneCommand(WatchTimerAction.START, "phone-dup-conflict")
+    )
+
+    val first = coordinator.handleIncomingCommand(startJson)
+    val second = coordinator.handleIncomingCommand(startJson)
+
+    assertTrue(first is IncomingCommandOutcome.PromptSwitchConflict)
+    assertTrue(second is IncomingCommandOutcome.Ignored)
+    assertEquals(listOf(HapticCue.PHONE_SYNC_ALERT), performer.cues)
   }
 }

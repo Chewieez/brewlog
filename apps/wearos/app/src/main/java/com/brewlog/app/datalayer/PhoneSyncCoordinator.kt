@@ -4,6 +4,7 @@ import com.brewlog.app.data.RecipeRepository
 import com.brewlog.app.haptics.BrewHapticEngine
 import com.brewlog.app.haptics.HapticCue
 import com.brewlog.app.model.WATCH_CONTRACT_VERSION
+import com.brewlog.app.model.WatchBrewMode
 import com.brewlog.app.model.WatchCommandOrigin
 import com.brewlog.app.model.WatchCommandPayload
 import com.brewlog.app.model.WatchContractJson
@@ -20,6 +21,7 @@ sealed interface IncomingCommandOutcome {
   data class UpdatedActiveSession(val session: WatchSessionState) : IncomingCommandOutcome
   data class NotifyHeadsUp(val session: WatchSessionState) : IncomingCommandOutcome
   data class PromptSwitchConflict(val pendingCommand: WatchCommandPayload) : IncomingCommandOutcome
+  data class SessionResetByPhone(val sessionId: String) : IncomingCommandOutcome
 }
 
 class PhoneSyncCoordinator(
@@ -28,6 +30,10 @@ class PhoneSyncCoordinator(
   val hapticEngine: BrewHapticEngine,
   private val outboundSender: OutboundCommandSender,
 ) {
+  private val syncLock = Any()
+  private val seenCommandTimestamps = mutableMapOf<String, Long>()
+  private val dismissedOrFinishedSessionIds = mutableSetOf<String>()
+
   fun handleRecipesSync(rawJson: String): Boolean {
     return recipeRepository.saveSyncedLibrary(rawJson)
   }
@@ -39,42 +45,70 @@ class PhoneSyncCoordinator(
       return IncomingCommandOutcome.Ignored
     }
 
-    val current = timerEngine.state.value
-    val hasActiveStandalone = current != null && !current.isPhoneLinkedSession && !current.isFinished
-
-    if (hasActiveStandalone) {
-      if (command.action == WatchTimerAction.START) {
-        hapticEngine.emit(HapticCue.PHONE_SYNC_ALERT)
-        return IncomingCommandOutcome.PromptSwitchConflict(command)
+    synchronized(syncLock) {
+      val sessionId = command.session.sessionId
+      if (sessionId in dismissedOrFinishedSessionIds) {
+        return IncomingCommandOutcome.Ignored
       }
+
+      val lastSeen = seenCommandTimestamps[sessionId]
+      if (lastSeen != null && command.session.updatedAtEpochMs <= lastSeen) {
+        return IncomingCommandOutcome.Ignored
+      }
+      recordSeenTimestampLocked(sessionId, command.session.updatedAtEpochMs)
+
+      val current = timerEngine.state.value
+      val hasActiveStandalone = current != null && !current.isPhoneLinkedSession && !current.isFinished
+
+      if (hasActiveStandalone) {
+        if (command.action == WatchTimerAction.START) {
+          hapticEngine.emit(HapticCue.PHONE_SYNC_ALERT)
+          return IncomingCommandOutcome.PromptSwitchConflict(command)
+        }
+        return IncomingCommandOutcome.Ignored
+      }
+
+      if (current != null && current.isPhoneLinkedSession && current.sessionId == sessionId) {
+        if (command.action == WatchTimerAction.RESET) {
+          timerEngine.clearWatchSessionLocal()
+          dismissedOrFinishedSessionIds.add(sessionId)
+          return IncomingCommandOutcome.SessionResetByPhone(sessionId)
+        }
+        timerEngine.applyRemoteCommand(command)
+        return IncomingCommandOutcome.UpdatedActiveSession(command.session)
+      }
+
+      val shouldStartNewSession = command.action == WatchTimerAction.START ||
+        (command.action == WatchTimerAction.SYNC_STATE &&
+          command.session.isRunning &&
+          !command.session.isFinished)
+
+      if (shouldStartNewSession) {
+        if (command.session.isFinished || isExpiredRecipeSession(command.session)) {
+          dismissedOrFinishedSessionIds.add(sessionId)
+          return IncomingCommandOutcome.Ignored
+        }
+
+        timerEngine.applyRemoteCommand(command)
+        hapticEngine.emit(HapticCue.PHONE_SYNC_ALERT)
+        return IncomingCommandOutcome.NotifyHeadsUp(command.session)
+      }
+
       return IncomingCommandOutcome.Ignored
     }
-
-    if (current != null && current.isPhoneLinkedSession && current.sessionId == command.session.sessionId) {
-      timerEngine.applyRemoteCommand(command)
-      return IncomingCommandOutcome.UpdatedActiveSession(command.session)
-    }
-
-    val shouldStartNewSession = command.action == WatchTimerAction.START ||
-      (command.action == WatchTimerAction.SYNC_STATE &&
-        command.session.isRunning &&
-        !command.session.isFinished)
-
-    if (shouldStartNewSession) {
-      timerEngine.applyRemoteCommand(command)
-      hapticEngine.emit(HapticCue.PHONE_SYNC_ALERT)
-      return IncomingCommandOutcome.NotifyHeadsUp(command.session)
-    }
-
-    return IncomingCommandOutcome.Ignored
   }
 
   fun confirmSwitchToPhoneBrew(pendingCommand: WatchCommandPayload): IncomingCommandOutcome {
     if (pendingCommand.session.origin != WatchCommandOrigin.PHONE) {
       return IncomingCommandOutcome.Ignored
     }
-    timerEngine.applyRemoteCommand(pendingCommand)
-    return IncomingCommandOutcome.NotifyHeadsUp(pendingCommand.session)
+    synchronized(syncLock) {
+      val sessionId = pendingCommand.session.sessionId
+      dismissedOrFinishedSessionIds.remove(sessionId)
+      recordSeenTimestampLocked(sessionId, pendingCommand.session.updatedAtEpochMs)
+      timerEngine.applyRemoteCommand(pendingCommand)
+      return IncomingCommandOutcome.NotifyHeadsUp(pendingCommand.session)
+    }
   }
 
   fun pauseFromWatch() {
@@ -103,7 +137,36 @@ class PhoneSyncCoordinator(
   }
 
   fun clearSessionLocal() {
-    timerEngine.clearWatchSessionLocal()
+    synchronized(syncLock) {
+      val current = timerEngine.state.value
+      if (current != null && current.isPhoneLinkedSession) {
+        dismissedOrFinishedSessionIds.add(current.sessionId)
+      }
+      timerEngine.clearWatchSessionLocal()
+    }
+  }
+
+  private fun isExpiredRecipeSession(session: WatchSessionState): Boolean {
+    if (session.mode != WatchBrewMode.RECIPE || session.recipe.totalTimeSeconds <= 0) {
+      return false
+    }
+    val deltaMs = if (session.isRunning) {
+      maxOf(0L, timerEngine.currentTimeEpochMs() - session.updatedAtEpochMs)
+    } else {
+      0L
+    }
+    val extrapolatedSec = ((session.elapsedMs + deltaMs) / 1000L).toInt()
+    return extrapolatedSec >= session.recipe.totalTimeSeconds
+  }
+
+  private fun recordSeenTimestampLocked(sessionId: String, timestampEpochMs: Long) {
+    if (seenCommandTimestamps.size >= MAX_TRACKED_SESSIONS && sessionId !in seenCommandTimestamps) {
+      val oldestKey = seenCommandTimestamps.keys.firstOrNull()
+      if (oldestKey != null) {
+        seenCommandTimestamps.remove(oldestKey)
+      }
+    }
+    seenCommandTimestamps[sessionId] = timestampEpochMs
   }
 
   private fun emitIfPhoneLinked(action: WatchTimerAction) {
@@ -117,5 +180,9 @@ class PhoneSyncCoordinator(
         session = session,
       )
     )
+  }
+
+  companion object {
+    private const val MAX_TRACKED_SESSIONS = 64
   }
 }

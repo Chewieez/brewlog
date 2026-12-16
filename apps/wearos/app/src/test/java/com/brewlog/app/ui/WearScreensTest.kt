@@ -115,8 +115,10 @@ class WearScreensTest {
     composeTestRule.onNodeWithText("Start Brew").assertIsDisplayed().performClick()
     assertTrue(started)
 
-    composeTestRule.onNodeWithText("Bloom").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithText("Main Pour").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Bloom"))
+    composeTestRule.onNodeWithText("Bloom").assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Main Pour"))
+    composeTestRule.onNodeWithText("Main Pour").assertIsDisplayed()
   }
 
   @Test
