@@ -274,6 +274,16 @@ class WearScreensTest {
     composeTestRule.waitForIdle()
 
     composeTestRule.onNodeWithText("Resume").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Finish").assertIsDisplayed()
+
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Reset"))
+    composeTestRule.onNodeWithText("Reset").assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Haptics"))
+    composeTestRule.onNodeWithText("Haptics").assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("#1"))
+    composeTestRule.onNodeWithText("#1").assertIsDisplayed()
+
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Finish"))
     composeTestRule.onNodeWithText("Finish").assertIsDisplayed().performClick()
     assertTrue(finished)
   }

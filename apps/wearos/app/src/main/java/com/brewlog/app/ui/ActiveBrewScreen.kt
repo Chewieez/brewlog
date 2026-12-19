@@ -17,9 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
@@ -37,6 +35,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.Button
+import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.ScalingLazyListAnchorType
+import androidx.wear.compose.foundation.lazy.itemsIndexed
+import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SwitchButton
@@ -118,10 +120,10 @@ fun ActiveBrewScreen(
     return
   }
 
-  val scrollState = rememberScrollState()
+  val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
 
   ScreenScaffold(
-    scrollState = scrollState,
+    scrollState = listState,
     timeText = {},
     modifier = Modifier
       .fillMaxSize()
@@ -141,17 +143,21 @@ fun ActiveBrewScreen(
         else -> 44.sp
       }
 
-      Column(
-        modifier = Modifier
-          .fillMaxSize()
-          .verticalScroll(scrollState),
+      ScalingLazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        anchorType = ScalingLazyListAnchorType.ItemStart,
+        autoCentering = null,
+        contentPadding = PaddingValues(0.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Box(
-          modifier = Modifier
-            .fillMaxWidth()
-            .height(viewportHeight),
-          contentAlignment = Alignment.Center,
-        ) {
+        item(key = "active_dial_hero") {
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(viewportHeight),
+            contentAlignment = Alignment.Center,
+          ) {
           WatchInstrumentBezelCanvas(
             state = state,
             elapsedMsProvider = { smoothElapsedMsState.longValue },
@@ -274,29 +280,29 @@ fun ActiveBrewScreen(
                 )
               }
             } else {
-              Spacer(modifier = Modifier.height(5.dp))
+              Spacer(modifier = Modifier.height(4.dp))
               if (state.isRunning) {
                 SplitBrewButton(
                   modifier = Modifier
-                    .fillMaxWidth(0.56f)
-                    .height(34.dp),
+                    .fillMaxWidth(0.46f)
+                    .height(32.dp),
                   onClick = onSplit,
                 )
               } else {
                 Row(
-                  modifier = Modifier.fillMaxWidth(if (compactViewport) 0.68f else 0.76f),
+                  modifier = Modifier.fillMaxWidth(0.68f),
                   horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                   SplitBrewButton(
                     modifier = Modifier
                       .weight(1f)
-                      .height(34.dp),
+                      .height(32.dp),
                     onClick = onSplit,
                   )
                   FinishBrewButton(
                     modifier = Modifier
                       .weight(1f)
-                      .height(34.dp),
+                      .height(32.dp),
                     onClick = onFinish,
                   )
                 }
@@ -304,16 +310,14 @@ fun ActiveBrewScreen(
             }
           }
         }
+        }
 
-        Column(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        item(key = "action_reset") {
           Button(
             onClick = onReset,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 16.dp),
             colors = ButtonDefaults.buttonColors(
               containerColor = BrewLogWearColors.Panel,
               contentColor = BrewLogWearColors.Foreground,
@@ -328,11 +332,15 @@ fun ActiveBrewScreen(
               fontSize = 14.sp,
             )
           }
+        }
 
+        item(key = "toggle_haptics") {
           SwitchButton(
             checked = hapticsEnabled,
             onCheckedChange = onToggleHaptics,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 16.dp),
             colors = SwitchButtonDefaults.switchButtonColors(
               checkedContainerColor = BrewLogWearColors.Panel,
               checkedContentColor = BrewLogWearColors.Foreground,
@@ -359,45 +367,53 @@ fun ActiveBrewScreen(
               fontWeight = FontWeight.SemiBold,
             )
           }
+        }
 
-          if (state.mode == WatchBrewMode.FREE_BREW && state.splits.isNotEmpty()) {
+        if (state.mode == WatchBrewMode.FREE_BREW && state.splits.isNotEmpty()) {
+          item(key = "splits_header") {
             Text(
               text = "Splits",
-              modifier = Modifier.padding(top = 4.dp, start = 2.dp),
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 18.dp, end = 18.dp, top = 4.dp),
               color = BrewLogWearColors.Accent,
               fontSize = 12.sp,
               fontWeight = FontWeight.SemiBold,
               letterSpacing = 0.8.sp,
             )
-            for ((index, split) in state.splits.withIndex()) {
-              Row(
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .background(BrewLogWearColors.Panel, RoundedCornerShape(10.dp))
-                  .border(1.dp, BrewLogWearColors.PanelBorder, RoundedCornerShape(10.dp))
-                  .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-              ) {
-                Text(
-                  text = "#${index + 1}",
-                  color = BrewLogWearColors.ForegroundSecondary,
-                  fontSize = 12.sp,
-                  fontWeight = FontWeight.Medium,
-                )
-                Text(
-                  text = formatTimerClock(split.second),
-                  color = BrewLogWearColors.Foreground,
-                  style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 12.sp),
-                )
-                Text(
-                  text = "+${formatTimerClock(split.intervalSeconds)}",
-                  color = BrewLogWearColors.Accent,
-                  style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 12.sp),
-                )
-              }
+          }
+          itemsIndexed(state.splits, key = { _, split -> split.id }) { index, split ->
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .background(BrewLogWearColors.Panel, RoundedCornerShape(10.dp))
+                .border(1.dp, BrewLogWearColors.PanelBorder, RoundedCornerShape(10.dp))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Text(
+                text = "#${index + 1}",
+                color = BrewLogWearColors.ForegroundSecondary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+              )
+              Text(
+                text = formatTimerClock(split.second),
+                color = BrewLogWearColors.Foreground,
+                style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 12.sp),
+              )
+              Text(
+                text = "+${formatTimerClock(split.intervalSeconds)}",
+                color = BrewLogWearColors.Accent,
+                style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 12.sp),
+              )
             }
           }
-          Spacer(modifier = Modifier.height(22.dp))
+        }
+
+        item(key = "bottom_spacer") {
+          Spacer(modifier = Modifier.height(28.dp))
         }
       }
     }
