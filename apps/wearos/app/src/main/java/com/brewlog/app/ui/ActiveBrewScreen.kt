@@ -211,36 +211,34 @@ fun ActiveBrewScreen(
                 )
               }
             } else {
-              Row(
-                modifier = Modifier.fillMaxWidth(0.92f),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              Button(
+                onClick = onPauseResume,
+                modifier = Modifier
+                  .fillMaxWidth(0.76f)
+                  .height(if (compactViewport) 38.dp else 42.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                colors = ButtonDefaults.buttonColors(
+                  containerColor = BrewLogWearColors.Accent,
+                  contentColor = BrewLogWearColors.Canvas,
+                ),
               ) {
+                Text(
+                  text = if (state.isRunning) "Pause" else "Resume",
+                  modifier = Modifier.fillMaxWidth(),
+                  textAlign = TextAlign.Center,
+                  fontWeight = FontWeight.Bold,
+                  fontSize = 14.sp,
+                  maxLines = 1,
+                )
+              }
+              Spacer(modifier = Modifier.height(5.dp))
+              if (state.isRunning) {
                 Button(
                   onClick = onSplit,
                   modifier = Modifier
-                    .weight(1f)
-                    .height(38.dp),
-                  contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                  colors = ButtonDefaults.buttonColors(
-                    containerColor = BrewLogWearColors.Accent,
-                    contentColor = BrewLogWearColors.Canvas,
-                  ),
-                ) {
-                  Text(
-                    text = "Split",
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                  )
-                }
-                Button(
-                  onClick = onPauseResume,
-                  modifier = Modifier
-                    .weight(1f)
-                    .height(38.dp),
-                  contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                    .fillMaxWidth(0.56f)
+                    .height(34.dp),
+                  contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                   colors = ButtonDefaults.buttonColors(
                     containerColor = BrewLogWearColors.Panel,
                     contentColor = BrewLogWearColors.Foreground,
@@ -248,36 +246,62 @@ fun ActiveBrewScreen(
                   border = BorderStroke(1.dp, BrewLogWearColors.PanelBorder),
                 ) {
                   Text(
-                    text = if (state.isRunning) "Pause" else "Resume",
+                    text = "Split",
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     maxLines = 1,
                   )
                 }
-              }
-              Spacer(modifier = Modifier.height(5.dp))
-              Button(
-                onClick = onFinish,
-                modifier = Modifier
-                  .fillMaxWidth(0.58f)
-                  .height(34.dp),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                colors = ButtonDefaults.buttonColors(
-                  containerColor = BrewLogWearColors.SuccessSurface,
-                  contentColor = BrewLogWearColors.StatusSuccess,
-                ),
-                border = BorderStroke(1.dp, BrewLogWearColors.StatusSuccess),
-              ) {
-                Text(
-                  text = "Finish",
-                  modifier = Modifier.fillMaxWidth(),
-                  textAlign = TextAlign.Center,
-                  fontWeight = FontWeight.Bold,
-                  fontSize = 13.sp,
-                  maxLines = 1,
-                )
+              } else {
+                Row(
+                  modifier = Modifier.fillMaxWidth(if (compactViewport) 0.68f else 0.76f),
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  Button(
+                    onClick = onSplit,
+                    modifier = Modifier
+                      .weight(1f)
+                      .height(34.dp),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                    colors = ButtonDefaults.buttonColors(
+                      containerColor = BrewLogWearColors.Panel,
+                      contentColor = BrewLogWearColors.Foreground,
+                    ),
+                    border = BorderStroke(1.dp, BrewLogWearColors.PanelBorder),
+                  ) {
+                    Text(
+                      text = "Split",
+                      modifier = Modifier.fillMaxWidth(),
+                      textAlign = TextAlign.Center,
+                      fontWeight = FontWeight.SemiBold,
+                      fontSize = 12.sp,
+                      maxLines = 1,
+                    )
+                  }
+                  Button(
+                    onClick = onFinish,
+                    modifier = Modifier
+                      .weight(1f)
+                      .height(34.dp),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                    colors = ButtonDefaults.buttonColors(
+                      containerColor = BrewLogWearColors.SuccessSurface,
+                      contentColor = BrewLogWearColors.StatusSuccess,
+                    ),
+                    border = BorderStroke(1.dp, BrewLogWearColors.StatusSuccess),
+                  ) {
+                    Text(
+                      text = "Finish",
+                      modifier = Modifier.fillMaxWidth(),
+                      textAlign = TextAlign.Center,
+                      fontWeight = FontWeight.Bold,
+                      fontSize = 12.sp,
+                      maxLines = 1,
+                    )
+                  }
+                }
               }
             }
           }

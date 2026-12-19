@@ -176,10 +176,11 @@ class WearScreensTest {
   }
 
   @Test
-  fun activeBrewScreenFreeBrewModeRendersSplitAndFinish() {
+  fun activeBrewScreenFreeBrewModeRendersSplitAndHidesFinishUntilPaused() {
     var splitCount = 0
     var finished = false
-    val freeState = BrewTimerUiState(
+    var isRunning by mutableStateOf(true)
+    val baseFreeState = BrewTimerUiState(
       sessionId = "free-1",
       isPhoneLinkedSession = false,
       mode = WatchBrewMode.FREE_BREW,
@@ -202,10 +203,10 @@ class WearScreensTest {
     composeTestRule.setContent {
       BrewLogWearTheme {
         ActiveBrewScreen(
-          state = freeState,
+          state = baseFreeState.copy(isRunning = isRunning),
           hapticsEnabled = true,
           isAmbient = false,
-          onPauseResume = {},
+          onPauseResume = { isRunning = !isRunning },
           onReset = {},
           onSplit = { splitCount++ },
           onFinish = { finished = true },
@@ -215,9 +216,15 @@ class WearScreensTest {
     }
 
     composeTestRule.onNodeWithText("01:04").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Pause").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Finish").assertDoesNotExist()
     composeTestRule.onNodeWithText("Split").assertIsDisplayed().performClick()
     assertEquals(1, splitCount)
 
+    composeTestRule.onNodeWithText("Pause").performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithText("Resume").assertIsDisplayed()
     composeTestRule.onNodeWithText("Finish").assertIsDisplayed().performClick()
     assertTrue(finished)
   }
