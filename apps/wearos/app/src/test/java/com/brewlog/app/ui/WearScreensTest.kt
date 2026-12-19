@@ -3,8 +3,11 @@ package com.brewlog.app.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
@@ -13,8 +16,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performRotaryScrollInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.wear.compose.foundation.hierarchicalFocusGroup
 import com.brewlog.app.model.WatchBrewMode
 import com.brewlog.app.model.WatchRecipe
 import com.brewlog.app.model.WatchSplit
@@ -382,26 +387,35 @@ class WearScreensTest {
     composeTestRule.onNodeWithText("Finish").assertDoesNotExist()
   }
 
+  @OptIn(ExperimentalTestApi::class)
   @Test
-  fun brewCompleteScreenDoneClearsWatchLocallyWithoutRemoteReset() {
+  @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
+  fun brewCompleteScreenDoneClearsWatchLocallyAndScrollsWithRotaryInput() {
     var doneCalls = 0
     var brewAgainCalls = 0
 
     composeTestRule.setContent {
       BrewLogWearTheme {
-        BrewCompleteScreen(
-          recipeName = "Morning V60",
-          elapsedSeconds = 180,
-          mode = WatchBrewMode.RECIPE,
-          splitCount = 0,
-          onDone = { doneCalls++ },
-          onBrewAgain = { brewAgainCalls++ },
-        )
+        Box(modifier = Modifier.hierarchicalFocusGroup(active = true)) {
+          BrewCompleteScreen(
+            recipeName = "Morning V60",
+            elapsedSeconds = 180,
+            mode = WatchBrewMode.RECIPE,
+            splitCount = 0,
+            onDone = { doneCalls++ },
+            onBrewAgain = { brewAgainCalls++ },
+          )
+        }
       }
     }
 
     composeTestRule.onNodeWithText("Brew Complete").assertIsDisplayed()
     composeTestRule.onNodeWithText("03:00").assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performRotaryScrollInput {
+      rotateToScrollVertically(120f)
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("Brew Again").assertIsDisplayed()
     composeTestRule.onNodeWithText("Done").performScrollTo().performClick()
 
     assertEquals(1, doneCalls)

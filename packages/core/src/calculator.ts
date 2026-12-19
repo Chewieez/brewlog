@@ -114,11 +114,12 @@ export function splitsToRecipeStages(
     const startSecond = prevSecond;
     const duration = Math.max(1, split.second - startSecond);
     const isOverallLastStage = !hasTrailingStage && idx === sortedSplits.length - 1;
-    const stageWater = split.waterWeightGrams !== undefined
-      ? split.waterWeightGrams
-      : isOverallLastStage
-      ? totalWaterAmountGrams
-      : Math.round(((idx + 1) / totalStagesCount) * totalWaterAmountGrams);
+    const stageWater =
+      typeof split.waterWeightGrams === 'number' && Number.isFinite(split.waterWeightGrams)
+        ? split.waterWeightGrams
+        : isOverallLastStage
+        ? totalWaterAmountGrams
+        : Math.round(((idx + 1) / totalStagesCount) * totalWaterAmountGrams);
 
     const safeLabel = (split.label && split.label.trim()) || (split.tag ? split.tag : `Stage ${idx + 1}`);
 

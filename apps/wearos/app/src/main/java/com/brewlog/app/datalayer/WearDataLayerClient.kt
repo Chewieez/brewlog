@@ -26,7 +26,11 @@ class WearDataLayerClient(
         val nodes = Wearable.getNodeClient(context).connectedNodes.await()
         val messageClient = Wearable.getMessageClient(context)
         for (node in nodes) {
-          messageClient.sendMessage(node.id, PATH_COMMAND, bytes).await()
+          try {
+            messageClient.sendMessage(node.id, PATH_COMMAND, bytes).await()
+          } catch (_: Exception) {
+            // Continue sending to remaining nodes even if one node fails
+          }
         }
       } catch (_: Exception) {
         // Ignore transient Wear DataLayer failures when phone is out of range

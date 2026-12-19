@@ -13,13 +13,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
+import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
+import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.ScreenScaffold
@@ -38,6 +43,7 @@ fun BrewCompleteScreen(
   onBrewAgain: () -> Unit,
 ) {
   val scrollState = rememberScrollState()
+  val focusRequester = remember { FocusRequester() }
 
   ScreenScaffold(
     scrollState = scrollState,
@@ -49,6 +55,11 @@ fun BrewCompleteScreen(
       modifier = Modifier
         .fillMaxSize()
         .background(BrewLogWearColors.Canvas)
+        .requestFocusOnHierarchyActive()
+        .rotaryScrollable(
+          behavior = RotaryScrollableDefaults.behavior(scrollableState = scrollState),
+          focusRequester = focusRequester,
+        )
         .verticalScroll(scrollState)
         .padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 22.dp),
       horizontalAlignment = Alignment.CenterHorizontally,

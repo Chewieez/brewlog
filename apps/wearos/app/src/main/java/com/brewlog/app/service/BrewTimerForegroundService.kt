@@ -222,6 +222,11 @@ class BrewTimerForegroundService : Service() {
       }
     }
 
+    fun cancelSyncNotification(context: Context) {
+      context.getSystemService(NotificationManager::class.java)
+        ?.cancel(NOTIFICATION_ID_SYNC)
+    }
+
     fun postPhoneSyncNotification(context: Context, recipeName: String) {
       ensureChannels(context)
       if (!hasNotificationPermission(context)) return

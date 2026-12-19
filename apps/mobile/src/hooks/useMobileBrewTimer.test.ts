@@ -330,5 +330,39 @@ describe('useMobileBrewTimer', () => {
     expect(mobileFeedback.triggerHapticStageTransition).toHaveBeenCalledTimes(1);
     expect(mobileFeedback.playChime).toHaveBeenCalledTimes(1);
   });
+
+  it('rounds fractional performance.now() deltas to integer elapsedMs and returns updated splits from removeSplit', () => {
+    let nowValue = 1000.2;
+    const perfSpy = vi.spyOn(performance, 'now').mockImplementation(() => nowValue);
+    try {
+      const { result } = renderHook(() => useMobileBrewTimer(recipe, 'free_brew'));
+
+      act(() => {
+        result.current.start();
+      });
+
+      nowValue = 2234.789; // delta 1234.589ms -> rounds to 1235ms
+      expect(Number.isInteger(result.current.getElapsedMs())).toBe(true);
+      expect(result.current.getElapsedMs()).toBe(1235);
+
+      act(() => {
+        result.current.pause();
+      });
+      expect(Number.isInteger(result.current.getElapsedMs())).toBe(true);
+
+      let firstSplitId = '';
+      act(() => {
+        const added = result.current.recordSplit('Bloom', 'bloom');
+        firstSplitId = added[0].id;
+      });
+      act(() => {
+        const remaining = result.current.removeSplit(firstSplitId);
+        expect(remaining).toEqual([]);
+      });
+      expect(result.current.splits).toEqual([]);
+    } finally {
+      perfSpy.mockRestore();
+    }
+  });
 });
 

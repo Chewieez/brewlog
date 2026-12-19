@@ -231,6 +231,9 @@ class BrewTimerEngine(
         return
       }
 
+      val wasSameActiveSession = sessionId == remoteSession.sessionId
+      val wasAlreadyFinished = isFinished
+
       lastRemoteTimestampEpochMs = remoteSession.updatedAtEpochMs
       sessionId = remoteSession.sessionId
       isPhoneLinkedSession = true
@@ -274,6 +277,10 @@ class BrewTimerEngine(
       // Mark already-entered stages and landing second so mid-stage join never replays past cues.
       lastAnnouncedStageIndex = resolveLatestStartedStageIndex(remoteSession.recipe.stages, elapsedSec)
       lastCountdownSecond = elapsedSec
+
+      if (wasSameActiveSession && !wasAlreadyFinished && isFinished) {
+        hapticEngine.emit(HapticCue.BREW_COMPLETE)
+      }
 
       publishStateLocked(extrapolatedMs)
     }

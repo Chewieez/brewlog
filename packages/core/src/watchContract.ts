@@ -85,6 +85,44 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function isValidWatchStage(value: unknown): value is BrewStage {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.id === 'string' &&
+    value.id.length > 0 &&
+    typeof value.name === 'string' &&
+    typeof value.startSecond === 'number' &&
+    Number.isFinite(value.startSecond) &&
+    typeof value.durationSeconds === 'number' &&
+    Number.isFinite(value.durationSeconds) &&
+    typeof value.targetWaterWeightGrams === 'number' &&
+    Number.isFinite(value.targetWaterWeightGrams) &&
+    typeof value.instruction === 'string' &&
+    typeof value.stageType === 'string'
+  );
+}
+
+function isValidWatchSplit(value: unknown): value is WatchSplitPayload {
+  if (!isRecord(value)) return false;
+  const tagValid = value.tag === undefined || value.tag === null || typeof value.tag === 'string';
+  const weightValid =
+    value.waterWeightGrams === undefined ||
+    value.waterWeightGrams === null ||
+    (typeof value.waterWeightGrams === 'number' && Number.isFinite(value.waterWeightGrams));
+
+  return (
+    typeof value.id === 'string' &&
+    value.id.length > 0 &&
+    typeof value.second === 'number' &&
+    Number.isFinite(value.second) &&
+    typeof value.intervalSeconds === 'number' &&
+    Number.isFinite(value.intervalSeconds) &&
+    typeof value.label === 'string' &&
+    tagValid &&
+    weightValid
+  );
+}
+
 function isValidWatchRecipe(value: unknown): value is WatchRecipePayload {
   if (!isRecord(value)) return false;
   return (
@@ -103,7 +141,8 @@ function isValidWatchRecipe(value: unknown): value is WatchRecipePayload {
     Number.isFinite(value.waterTempCelsius) &&
     typeof value.totalTimeSeconds === 'number' &&
     Number.isFinite(value.totalTimeSeconds) &&
-    Array.isArray(value.stages)
+    Array.isArray(value.stages) &&
+    value.stages.every(isValidWatchStage)
   );
 }
 
@@ -197,7 +236,7 @@ export function parseWatchCommandPayload(raw: string): WatchCommandPayload | nul
     }
     if (typeof session.elapsedMs !== 'number' || !Number.isFinite(session.elapsedMs)) return null;
     if (!isValidWatchRecipe(session.recipe)) return null;
-    if (!Array.isArray(session.splits)) return null;
+    if (!Array.isArray(session.splits) || !session.splits.every(isValidWatchSplit)) return null;
     if (typeof session.weightUnit !== 'string' || !VALID_WEIGHT_UNITS.has(session.weightUnit)) {
       return null;
     }

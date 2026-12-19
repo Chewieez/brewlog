@@ -15,7 +15,7 @@ export interface UseMobileBrewTimerReturn {
   stageProgress: number;
   splits: BrewSplit[];
   recordSplit: (label?: string, tag?: SplitTag) => BrewSplit[];
-  removeSplit: (id: string) => void;
+  removeSplit: (id: string) => BrewSplit[];
   start: () => void;
   pause: () => void;
   reset: () => void;
@@ -164,7 +164,7 @@ export const useMobileBrewTimer = (
     mobileFeedback.triggerHapticTap();
     setIsRunning((running) => {
       if (running) {
-        accumulatedMsRef.current = performance.now() - startTimeRef.current;
+        accumulatedMsRef.current = Math.max(0, Math.round(performance.now() - startTimeRef.current));
       }
       return false;
     });
@@ -202,13 +202,12 @@ export const useMobileBrewTimer = (
     return nextSplits;
   }, [elapsedSeconds]);
 
-  const removeSplit = useCallback((id: string) => {
-    setSplits((prev) => {
-      const next = prev.filter((s) => s.id !== id);
-      splitsRef.current = next;
-      return next;
-    });
+  const removeSplit = useCallback((id: string): BrewSplit[] => {
+    const next = splitsRef.current.filter((s) => s.id !== id);
+    splitsRef.current = next;
+    setSplits(next);
     mobileFeedback.triggerHapticTap();
+    return next;
   }, []);
 
   const toggleTimer = useCallback(() => {
@@ -261,9 +260,9 @@ export const useMobileBrewTimer = (
 
   const getElapsedMs = useCallback((): number => {
     if (isRunningRef.current) {
-      return Math.max(0, performance.now() - startTimeRef.current);
+      return Math.max(0, Math.round(performance.now() - startTimeRef.current));
     }
-    return Math.max(0, accumulatedMsRef.current);
+    return Math.max(0, Math.round(accumulatedMsRef.current));
   }, []);
 
   return {

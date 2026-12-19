@@ -98,4 +98,17 @@ class BrewTimerForegroundServiceTest {
     activeController.startCommand(0, 0)
     assertFalse(latestWakeLock!!.isHeld)
   }
+
+  @Test
+  fun cancelSyncNotificationRemovesStaleSyncNotification() {
+    val context = ApplicationProvider.getApplicationContext<BrewLogWearApplication>()
+    shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    BrewTimerForegroundService.postPhoneSyncNotification(context, "Ultimate V60")
+
+    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    assertTrue(shadowOf(nm).getNotification(BrewTimerForegroundService.NOTIFICATION_ID_SYNC) != null)
+
+    BrewTimerForegroundService.cancelSyncNotification(context)
+    assertTrue(shadowOf(nm).getNotification(BrewTimerForegroundService.NOTIFICATION_ID_SYNC) == null)
+  }
 }

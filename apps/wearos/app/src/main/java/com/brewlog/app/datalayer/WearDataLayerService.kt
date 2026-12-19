@@ -52,6 +52,8 @@ class WearDataLayerService : WearableListenerService() {
         val state = coordinator.timerEngine.state.value
         if (state != null && !state.isFinished) {
           BrewTimerForegroundService.startOrSync(this)
+        } else {
+          BrewTimerForegroundService.stop(this)
         }
       }
       is IncomingCommandOutcome.PromptSwitchConflict -> {
@@ -63,6 +65,7 @@ class WearDataLayerService : WearableListenerService() {
         )
       }
       is IncomingCommandOutcome.SessionResetByPhone -> {
+        BrewTimerForegroundService.cancelSyncNotification(this)
         BrewTimerForegroundService.stop(this)
       }
       IncomingCommandOutcome.Ignored -> Unit

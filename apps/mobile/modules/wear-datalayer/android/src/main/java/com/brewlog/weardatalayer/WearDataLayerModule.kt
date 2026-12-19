@@ -90,7 +90,11 @@ class WearDataLayerModule : Module() {
         val payloadBytes = json.toByteArray(StandardCharsets.UTF_8)
 
         for (node in capabilityInfo.nodes) {
-          messageClient.sendMessage(node.id, PATH_COMMAND, payloadBytes).await()
+          try {
+            messageClient.sendMessage(node.id, PATH_COMMAND, payloadBytes).await()
+          } catch (_: Exception) {
+            // Continue sending to remaining connected nodes even if one node fails
+          }
         }
         true
       } catch (_: Exception) {

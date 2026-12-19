@@ -466,6 +466,17 @@ describe("Brew Calculator Math", () => {
         expect(stages).toHaveLength(1);
         expect(stages[0].targetWaterWeightGrams).toBe(250);
       });
+
+      it("treats null waterWeightGrams from JSON payloads as absent when generating stage weights", () => {
+        const splits = [
+          { id: "s1", second: 45, intervalSeconds: 45, label: "Bloom", tag: "bloom", waterWeightGrams: null },
+          { id: "s2", second: 180, intervalSeconds: 135, label: "Pour", tag: "pour", waterWeightGrams: null },
+        ] as unknown as BrewSplit[];
+        const stages = splitsToRecipeStages(splits, 180, 300);
+        expect(stages).toHaveLength(2);
+        expect(stages[0].targetWaterWeightGrams).toBe(150);
+        expect(stages[1].targetWaterWeightGrams).toBe(300);
+      });
     });
   });
 });

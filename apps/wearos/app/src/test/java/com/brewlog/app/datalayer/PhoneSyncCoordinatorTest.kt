@@ -293,4 +293,82 @@ class PhoneSyncCoordinatorTest {
     assertTrue(second is IncomingCommandOutcome.Ignored)
     assertEquals(listOf(HapticCue.PHONE_SYNC_ALERT), performer.cues)
   }
+
+  @Test
+  fun ignoredNonStartDuringStandaloneDoesNotBlockReplayAfterClearAndConfirmDoesNotRewindTimestamp() {
+    val (coordinator, performer, _) = createCoordinator()
+    coordinator.timerEngine.startStandalone(sampleRecipe, WatchBrewMode.RECIPE)
+
+    val syncStateDuringStandalone = phoneCommand(WatchTimerAction.SYNC_STATE, "phone-order-1").let {
+      it.copy(session = it.session.copy(isRunning = true, updatedAtEpochMs = 1_700_000_010_000L))
+    }
+    val ignoredOutcome = coordinator.handleIncomingCommand(
+      WatchContractJson.encodeCommandPayload(syncStateDuringStandalone)
+    )
+    assertTrue(ignoredOutcome is IncomingCommandOutcome.Ignored)
+
+    // Clearing standalone session allows pulling the still-live SYNC_STATE DataItem cleanly
+    coordinator.clearSessionLocal()
+    performer.cues.clear()
+    val resumedOutcome = coordinator.handleIncomingCommand(
+      WatchContractJson.encodeCommandPayload(syncStateDuringStandalone)
+    )
+    assertTrue(resumedOutcome is IncomingCommandOutcome.NotifyHeadsUp)
+
+    // Start standalone again, receive conflict START at t=20s then START at t=30s;
+    // confirming earlier conflict notification must not downgrade watermark below t=30s
+    coordinator.timerEngine.startStandalone(sampleRecipe, WatchBrewMode.RECIPE)
+    val conflictAt20s = phoneCommand(WatchTimerAction.START, "phone-order-2").let {
+      it.copy(session = it.session.copy(updatedAtEpochMs = 1_700_000_020_000L))
+    }
+    val conflictAt30s = phoneCommand(WatchTimerAction.START, "phone-order-2").let {
+      it.copy(session = it.session.copy(updatedAtEpochMs = 1_700_000_030_000L))
+    }
+    assertTrue(
+      coordinator.handleIncomingCommand(WatchContractJson.encodeCommandPayload(conflictAt20s))
+        is IncomingCommandOutcome.PromptSwitchConflict
+    )
+    assertTrue(
+      coordinator.handleIncomingCommand(WatchContractJson.encodeCommandPayload(conflictAt30s))
+        is IncomingCommandOutcome.PromptSwitchConflict
+    )
+
+    coordinator.confirmSwitchToPhoneBrew(conflictAt20s)
+    val stale25s = phoneCommand(WatchTimerAction.PAUSE, "phone-order-2").let {
+      it.copy(session = it.session.copy(updatedAtEpochMs = 1_700_000_025_000L))
+    }
+    assertTrue(
+      coordinator.handleIncomingCommand(WatchContractJson.encodeCommandPayload(stale25s))
+        is IncomingCommandOutcome.Ignored
+    )
+  }
+
+  @Test
+  fun boundsDismissedOrFinishedSessionIdsToMaxTrackedSessions() {
+    val (coordinator, _, _) = createCoordinator()
+
+    for (idx in 0 until 70) {
+      val id = "phone-cap-$idx"
+      coordinator.handleIncomingCommand(
+        WatchContractJson.encodeCommandPayload(phoneCommand(WatchTimerAction.START, id))
+      )
+      coordinator.clearSessionLocal()
+    }
+
+    // Recent session (idx=69) is still remembered and ignored when replayed
+    val replayRecent = coordinator.handleIncomingCommand(
+      WatchContractJson.encodeCommandPayload(phoneCommand(WatchTimerAction.START, "phone-cap-69"))
+    )
+    assertTrue(replayRecent is IncomingCommandOutcome.Ignored)
+
+    // Oldest session (idx=0) was evicted after 64 newer sessions
+    val replayEvicted = coordinator.handleIncomingCommand(
+      WatchContractJson.encodeCommandPayload(
+        phoneCommand(WatchTimerAction.START, "phone-cap-0").let {
+          it.copy(session = it.session.copy(updatedAtEpochMs = 1_700_000_001_000L))
+        }
+      )
+    )
+    assertTrue(replayEvicted is IncomingCommandOutcome.NotifyHeadsUp)
+  }
 }

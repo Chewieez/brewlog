@@ -1,5 +1,6 @@
 package com.brewlog.app.model
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -143,10 +144,12 @@ data class PresetAssetBundle(
   val recipes: List<WatchRecipe>,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 object WatchContractJson {
   val json: Json = Json {
     ignoreUnknownKeys = true
     encodeDefaults = true
+    explicitNulls = false
   }
 
   fun decodeCommandPayload(raw: String): WatchCommandPayload {

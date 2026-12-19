@@ -97,7 +97,7 @@ export default function TimerScreen() {
     totalProgress,
     splits = [],
     recordSplit = () => [],
-    removeSplit = () => {},
+    removeSplit = () => [],
     start,
     reset: baseReset,
     toggleMute,
@@ -376,6 +376,13 @@ export default function TimerScreen() {
     });
   };
 
+  const handleRemoveSplit = (id: string) => {
+    const nextSplits = removeSplit(id);
+    notifyWatchAction('sync_state', {
+      splits: Array.isArray(nextSplits) ? nextSplits : splits,
+    });
+  };
+
   const handleSaveAsRecipe = () => {
     const generatedStages = splitsToRecipeStages(
       splits,
@@ -552,7 +559,7 @@ export default function TimerScreen() {
       ) : timerMode === 'free_brew' ? (
         <FreeBrewSplitTimeline
           splits={splits}
-          onRemoveSplit={removeSplit}
+          onRemoveSplit={handleRemoveSplit}
         />
       ) : (
         <>

@@ -244,4 +244,31 @@ describe('useWatchTimerSync', () => {
     });
     expect(onRemoteCommand).toHaveBeenCalledTimes(1);
   });
+
+  it('rounds fractional elapsedMs to whole integer milliseconds in outbound WatchSessionState', () => {
+    const onRemoteCommand = vi.fn();
+    const { result } = renderHook(() =>
+      useWatchTimerSync({
+        mode: 'recipe',
+        recipe: baseRecipe,
+        elapsedSeconds: 4,
+        isRunning: true,
+        isFinished: false,
+        splits: [],
+        weightUnit: 'metric',
+        temperatureUnit: 'celsius',
+        getElapsedMs: () => 4321.789,
+        onRemoteCommand,
+      })
+    );
+
+    act(() => {
+      result.current.notifyWatchAction('start', { isRunning: true });
+      result.current.notifyWatchAction('pause', { isRunning: false, elapsedMs: 5678.24 });
+    });
+
+    expect(mockPushCommand).toHaveBeenCalledTimes(2);
+    expect(mockPushCommand.mock.calls[0][0].session.elapsedMs).toBe(4322);
+    expect(mockPushCommand.mock.calls[1][0].session.elapsedMs).toBe(5678);
+  });
 });

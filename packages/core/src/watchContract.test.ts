@@ -89,6 +89,50 @@ describe('watchContract', () => {
     ).toBeNull();
   });
 
+  it('rejects malformed elements inside recipe stages and session splits', () => {
+    const validRecipe = toWatchRecipePayload(DEFAULT_PRESET_RECIPES[0]);
+    const validCommand = buildWatchCommandPayload('start', {
+      schemaVersion: WATCH_CONTRACT_VERSION,
+      sessionId: 'sess-valid-elems',
+      origin: 'phone',
+      updatedAtEpochMs: 1700000000500,
+      mode: 'recipe',
+      isRunning: true,
+      isFinished: false,
+      elapsedMs: 12000,
+      recipe: validRecipe,
+      splits: [{ id: 'sp1', second: 12, intervalSeconds: 12, label: 'Bloom' }],
+      weightUnit: 'metric',
+      temperatureUnit: 'celsius',
+    });
+
+    const badStageCommand = {
+      ...validCommand,
+      session: {
+        ...validCommand.session,
+        recipe: { ...validRecipe, stages: [{ id: 'bad-stage' }] },
+      },
+    };
+    expect(parseWatchCommandPayload(JSON.stringify(badStageCommand))).toBeNull();
+
+    const badSplitCommand = {
+      ...validCommand,
+      session: {
+        ...validCommand.session,
+        splits: [{ id: 'bad-split' }],
+      },
+    };
+    expect(parseWatchCommandPayload(JSON.stringify(badSplitCommand))).toBeNull();
+
+    const badLib = buildWatchRecipeLibraryPayload(
+      DEFAULT_PRESET_RECIPES,
+      { weightUnit: 'metric', temperatureUnit: 'celsius' },
+      1700000000000
+    );
+    (badLib.recipes[0].stages as unknown[]) = [{ invalid: true }];
+    expect(parseWatchRecipeLibraryPayload(JSON.stringify(badLib))).toBeNull();
+  });
+
   it('keeps apps/wearos preset_recipes.json in parity with DEFAULT_PRESET_RECIPES', () => {
     const assetPath = path.resolve(
       __dirname,

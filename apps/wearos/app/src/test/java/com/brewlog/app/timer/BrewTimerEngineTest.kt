@@ -231,4 +231,60 @@ class BrewTimerEngineTest {
     assertNull(engine.state.value)
     assertNull(engine.toSessionState())
   }
+
+  @Test
+  fun remotePhoneFinishEmitsBrewCompleteOnceForActiveUnfinishedSession() {
+    val clock = FakeClock(realtimeMs = 10_000L, epochMs = 1_700_000_000_000L)
+    val performer = RecordingPerformer()
+    val engine = BrewTimerEngine(BrewHapticEngine(performer), clock)
+
+    val startCommand = WatchCommandPayload(
+      schemaVersion = WATCH_CONTRACT_VERSION,
+      action = WatchTimerAction.START,
+      session = WatchSessionState(
+        schemaVersion = WATCH_CONTRACT_VERSION,
+        sessionId = "phone-finish-race-1",
+        origin = WatchCommandOrigin.PHONE,
+        updatedAtEpochMs = 1_700_000_000_000L,
+        mode = WatchBrewMode.RECIPE,
+        isRunning = true,
+        isFinished = false,
+        elapsedMs = 0L,
+        recipe = sampleRecipe,
+      ),
+    )
+    engine.applyRemoteCommand(startCommand)
+    performer.cues.clear()
+
+    // Phone's 50ms ticker finishes before watch's 200ms tick() reaches totalTimeSeconds
+    clock.advanceSeconds(100)
+    engine.applyRemoteCommand(
+      startCommand.copy(
+        action = WatchTimerAction.FINISH,
+        session = startCommand.session.copy(
+          updatedAtEpochMs = clock.epochMs,
+          isRunning = false,
+          isFinished = true,
+          elapsedMs = 100_000L,
+        ),
+      ),
+    )
+    assertTrue(engine.state.value!!.isFinished)
+    assertEquals(listOf(HapticCue.BREW_COMPLETE), performer.cues)
+
+    // Duplicate FINISH command does not double-fire BREW_COMPLETE
+    clock.advanceSeconds(1)
+    engine.applyRemoteCommand(
+      startCommand.copy(
+        action = WatchTimerAction.FINISH,
+        session = startCommand.session.copy(
+          updatedAtEpochMs = clock.epochMs,
+          isRunning = false,
+          isFinished = true,
+          elapsedMs = 100_000L,
+        ),
+      ),
+    )
+    assertEquals(listOf(HapticCue.BREW_COMPLETE), performer.cues)
+  }
 }

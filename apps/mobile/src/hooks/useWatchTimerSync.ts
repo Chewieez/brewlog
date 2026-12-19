@@ -36,7 +36,6 @@ export interface WatchActionOverrides {
 
 export interface UseWatchTimerSyncReturn {
   notifyWatchAction: (action: WatchTimerAction, overrides?: WatchActionOverrides) => void;
-  resetWatchSession: () => void;
 }
 
 function createWatchSessionId(): string {
@@ -90,14 +89,15 @@ export function useWatchTimerSync(options: UseWatchTimerSyncOptions): UseWatchTi
 
       const sessionId = activeSyncedSessionIdRef.current;
       const latest = latestRef.current;
-      const elapsedMs =
+      const rawElapsedMs =
         overrides?.elapsedMs ?? (latest.getElapsedMs ? latest.getElapsedMs() : latest.elapsedSeconds * 1000);
+      const elapsedMs = Math.max(0, Math.round(rawElapsedMs));
 
       const session: WatchSessionState = {
         schemaVersion: WATCH_CONTRACT_VERSION,
         sessionId,
         origin: 'phone',
-        updatedAtEpochMs: Date.now(),
+        updatedAtEpochMs: Math.round(Date.now()),
         mode: latest.mode,
         isRunning: overrides?.isRunning ?? latest.isRunning,
         isFinished: overrides?.isFinished ?? latest.isFinished,
@@ -118,13 +118,7 @@ export function useWatchTimerSync(options: UseWatchTimerSyncOptions): UseWatchTi
     []
   );
 
-  const resetWatchSession = useCallback(() => {
-    activeSyncedSessionIdRef.current = null;
-    lastRemoteTimestampRef.current = 0;
-  }, []);
-
   return {
     notifyWatchAction,
-    resetWatchSession,
   };
 }

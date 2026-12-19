@@ -1,6 +1,7 @@
 package com.brewlog.app.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class WatchContractModelsTest {
@@ -77,5 +78,47 @@ class WatchContractModelsTest {
     assertEquals("98°C", formatWatchTemperature(98, WatchTempUnit.CELSIUS))
     assertEquals("208°F", formatWatchTemperature(98, WatchTempUnit.FAHRENHEIT))
     assertEquals("03:30", formatTimerClock(210))
+  }
+
+  @Test
+  fun omitsNullFieldsWhenEncodingWatchSplit() {
+    val payload = WatchCommandPayload(
+      schemaVersion = WATCH_CONTRACT_VERSION,
+      action = WatchTimerAction.RECORD_SPLIT,
+      session = WatchSessionState(
+        schemaVersion = WATCH_CONTRACT_VERSION,
+        sessionId = "sess-split-null",
+        origin = WatchCommandOrigin.WATCH,
+        updatedAtEpochMs = 1_700_000_000_000L,
+        mode = WatchBrewMode.FREE_BREW,
+        isRunning = true,
+        isFinished = false,
+        elapsedMs = 20_000L,
+        recipe = WatchRecipe(
+          id = "free",
+          name = "Free Brew",
+          brewMethod = "v60",
+          coffeeDoseGrams = 18.0,
+          waterAmountGrams = 300.0,
+          ratio = 16.67,
+          grindSize = "Medium-Fine",
+          waterTempCelsius = 96.0,
+          totalTimeSeconds = 0,
+        ),
+        splits = listOf(
+          WatchSplit(
+            id = "sp1",
+            second = 20,
+            intervalSeconds = 20,
+            label = "Split 1",
+            tag = "custom",
+            waterWeightGrams = null,
+          ),
+        ),
+      ),
+    )
+
+    val encoded = WatchContractJson.encodeCommandPayload(payload)
+    assertFalse(encoded.contains("waterWeightGrams"))
   }
 }
