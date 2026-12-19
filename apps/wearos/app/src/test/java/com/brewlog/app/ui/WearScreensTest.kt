@@ -218,7 +218,7 @@ class WearScreensTest {
     composeTestRule.onNodeWithText("Split").assertIsDisplayed().performClick()
     assertEquals(1, splitCount)
 
-    composeTestRule.onNodeWithText("Finish").performScrollTo().performClick()
+    composeTestRule.onNodeWithText("Finish").assertIsDisplayed().performClick()
     assertTrue(finished)
   }
 

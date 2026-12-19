@@ -3,28 +3,84 @@ package com.brewlog.app.theme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.Typography
+import com.brewlog.app.R
 
 object BrewLogWearColors {
   val Canvas = Color(0xFF0E0D0C)
   val AmbientCanvas = Color(0xFF000000)
   val Panel = Color(0xFF171513)
-  val PanelBorder = Color(0xFF292524)
+  val PanelElevated = Color(0xFF201C19)
+  val PanelBorder = Color(0xFF2E2925)
   val Accent = Color(0xFFD97736)
+  val AccentSurface = Color(0xFF261A12)
   val AmbientAccent = Color(0xFF8A522B)
   val Foreground = Color(0xFFF5F0EB)
   val ForegroundSecondary = Color(0xFFA8A29E)
   val ForegroundMuted = Color(0xFF78716C)
   val StatusSuccess = Color(0xFF22C55E)
+  val SuccessSurface = Color(0xFF14241A)
   val StatusDestructive = Color(0xFFEF4444)
 
+  val OutfitFontFamily = FontFamily(
+    Font(R.font.outfit_regular, FontWeight.Normal),
+    Font(R.font.outfit_medium, FontWeight.Medium),
+    Font(R.font.outfit_semibold, FontWeight.SemiBold),
+    Font(R.font.outfit_bold, FontWeight.Bold),
+  )
+
+  val JetBrainsMonoFontFamily = FontFamily(
+    Font(R.font.jetbrains_mono_medium, FontWeight.Medium),
+    Font(R.font.jetbrains_mono_bold, FontWeight.Bold),
+  )
+
   val TimerNumeralStyle = TextStyle(
-    fontFamily = FontFamily.Monospace,
+    fontFamily = JetBrainsMonoFontFamily,
     fontFeatureSettings = "tnum",
     fontWeight = FontWeight.Bold,
+  )
+}
+
+private val BrewLogWearTypography = Typography().let { base ->
+  base.copy(
+    displayLarge = base.displayLarge.copy(fontFamily = BrewLogWearColors.OutfitFontFamily),
+    displayMedium = base.displayMedium.copy(fontFamily = BrewLogWearColors.OutfitFontFamily),
+    displaySmall = base.displaySmall.copy(fontFamily = BrewLogWearColors.OutfitFontFamily),
+    titleLarge = base.titleLarge.copy(fontFamily = BrewLogWearColors.OutfitFontFamily),
+    titleMedium = base.titleMedium.copy(fontFamily = BrewLogWearColors.OutfitFontFamily),
+    titleSmall = base.titleSmall.copy(fontFamily = BrewLogWearColors.OutfitFontFamily),
+    labelLarge = base.labelLarge.copy(fontFamily = BrewLogWearColors.OutfitFontFamily),
+    labelMedium = base.labelMedium.copy(fontFamily = BrewLogWearColors.OutfitFontFamily),
+    labelSmall = base.labelSmall.copy(fontFamily = BrewLogWearColors.OutfitFontFamily),
+    bodyLarge = base.bodyLarge.copy(fontFamily = BrewLogWearColors.OutfitFontFamily),
+    bodyMedium = base.bodyMedium.copy(fontFamily = BrewLogWearColors.OutfitFontFamily),
+    bodySmall = base.bodySmall.copy(fontFamily = BrewLogWearColors.OutfitFontFamily),
+    bodyExtraSmall = base.bodyExtraSmall.copy(fontFamily = BrewLogWearColors.OutfitFontFamily),
+    numeralExtraLarge = base.numeralExtraLarge.copy(
+      fontFamily = BrewLogWearColors.JetBrainsMonoFontFamily,
+      fontFeatureSettings = "tnum",
+    ),
+    numeralLarge = base.numeralLarge.copy(
+      fontFamily = BrewLogWearColors.JetBrainsMonoFontFamily,
+      fontFeatureSettings = "tnum",
+    ),
+    numeralMedium = base.numeralMedium.copy(
+      fontFamily = BrewLogWearColors.JetBrainsMonoFontFamily,
+      fontFeatureSettings = "tnum",
+    ),
+    numeralSmall = base.numeralSmall.copy(
+      fontFamily = BrewLogWearColors.JetBrainsMonoFontFamily,
+      fontFeatureSettings = "tnum",
+    ),
+    numeralExtraSmall = base.numeralExtraSmall.copy(
+      fontFamily = BrewLogWearColors.JetBrainsMonoFontFamily,
+      fontFeatureSettings = "tnum",
+    ),
   )
 }
 
@@ -56,6 +112,7 @@ private val BrewLogWearColorScheme = ColorScheme(
 fun BrewLogWearTheme(content: @Composable () -> Unit) {
   MaterialTheme(
     colorScheme = BrewLogWearColorScheme,
+    typography = BrewLogWearTypography,
     content = content,
   )
 }

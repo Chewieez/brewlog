@@ -49,64 +49,71 @@ fun BrewCompleteScreen(
         .fillMaxSize()
         .background(BrewLogWearColors.Canvas)
         .verticalScroll(scrollState)
-        .padding(horizontal = 16.dp, vertical = 22.dp),
+        .padding(horizontal = 18.dp, vertical = 24.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.Center,
     ) {
-    Text(
-      text = "Brew Complete",
-      color = BrewLogWearColors.StatusSuccess,
-      fontSize = 14.sp,
-      fontWeight = FontWeight.Bold,
-      textAlign = TextAlign.Center,
-    )
-    Spacer(modifier = Modifier.height(6.dp))
-    Text(
-      text = formatTimerClock(elapsedSeconds),
-      color = BrewLogWearColors.Foreground,
-      style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 30.sp),
-      maxLines = 1,
-    )
-    Spacer(modifier = Modifier.height(4.dp))
-    Text(
-      text = if (mode == WatchBrewMode.FREE_BREW) "$splitCount splits" else recipeName,
-      color = BrewLogWearColors.ForegroundSecondary,
-      fontSize = 12.sp,
-      maxLines = 2,
-      overflow = TextOverflow.Ellipsis,
-      textAlign = TextAlign.Center,
-    )
-    Spacer(modifier = Modifier.height(12.dp))
-    Button(
-      onClick = onDone,
-      modifier = Modifier.fillMaxWidth(),
-      colors = ButtonDefaults.buttonColors(
-        containerColor = BrewLogWearColors.Accent,
-        contentColor = BrewLogWearColors.Canvas,
-      ),
-    ) {
       Text(
-        text = "Done",
+        text = "Brew Complete",
+        color = BrewLogWearColors.StatusSuccess,
+        fontSize = 14.sp,
         fontWeight = FontWeight.Bold,
-        fontSize = 13.sp,
+        letterSpacing = 0.6.sp,
+        textAlign = TextAlign.Center,
       )
-    }
-    Spacer(modifier = Modifier.height(6.dp))
-    Button(
-      onClick = onBrewAgain,
-      modifier = Modifier.fillMaxWidth(),
-      colors = ButtonDefaults.buttonColors(
-        containerColor = BrewLogWearColors.Panel,
-        contentColor = BrewLogWearColors.Foreground,
-      ),
-      border = BorderStroke(1.dp, BrewLogWearColors.PanelBorder),
-    ) {
+      Spacer(modifier = Modifier.height(6.dp))
       Text(
-        text = "Brew Again",
-        fontWeight = FontWeight.Medium,
-        fontSize = 13.sp,
+        text = formatTimerClock(elapsedSeconds),
+        color = BrewLogWearColors.Foreground,
+        style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 38.sp),
+        maxLines = 1,
       )
+      Spacer(modifier = Modifier.height(4.dp))
+      val splitWord = if (splitCount == 1) "split" else "splits"
+      Text(
+        text = if (mode == WatchBrewMode.FREE_BREW) "$splitCount $splitWord" else recipeName,
+        color = BrewLogWearColors.ForegroundSecondary,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+      )
+      Spacer(modifier = Modifier.height(14.dp))
+      Button(
+        onClick = onDone,
+        modifier = Modifier.fillMaxWidth(),
+        colors = ButtonDefaults.buttonColors(
+          containerColor = BrewLogWearColors.Accent,
+          contentColor = BrewLogWearColors.Canvas,
+        ),
+      ) {
+        Text(
+          text = "Done",
+          modifier = Modifier.fillMaxWidth(),
+          textAlign = TextAlign.Center,
+          fontWeight = FontWeight.Bold,
+          fontSize = 14.sp,
+        )
+      }
+      Spacer(modifier = Modifier.height(6.dp))
+      Button(
+        onClick = onBrewAgain,
+        modifier = Modifier.fillMaxWidth(),
+        colors = ButtonDefaults.buttonColors(
+          containerColor = BrewLogWearColors.Panel,
+          contentColor = BrewLogWearColors.Foreground,
+        ),
+        border = BorderStroke(1.dp, BrewLogWearColors.PanelBorder),
+      ) {
+        Text(
+          text = "Brew Again",
+          modifier = Modifier.fillMaxWidth(),
+          textAlign = TextAlign.Center,
+          fontWeight = FontWeight.SemiBold,
+          fontSize = 14.sp,
+        )
+      }
     }
-  }
   }
 }

@@ -20,13 +20,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.wear.compose.foundation.lazy.AutoCenteringParams
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.ScalingLazyListAnchorType
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
-import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import com.brewlog.app.model.WatchRecipe
@@ -59,8 +58,9 @@ fun PreBrewScreen(
       modifier = Modifier
         .fillMaxSize()
         .background(BrewLogWearColors.Canvas),
-      contentPadding = PaddingValues(horizontal = 14.dp, vertical = 22.dp),
-      autoCentering = AutoCenteringParams(itemIndex = 0),
+      anchorType = ScalingLazyListAnchorType.ItemStart,
+      autoCentering = null,
+      contentPadding = PaddingValues(top = 34.dp, bottom = 36.dp, start = 14.dp, end = 14.dp),
       verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       item(key = "pre_brew_hero") {
@@ -73,7 +73,8 @@ fun PreBrewScreen(
           Text(
             text = "${formatBrewMethodLabel(recipe.brewMethod)} • ${formatTimerClock(recipe.totalTimeSeconds)}",
             color = BrewLogWearColors.ForegroundSecondary,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
@@ -81,20 +82,21 @@ fun PreBrewScreen(
           Text(
             text = recipe.name,
             color = BrewLogWearColors.Foreground,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
+            lineHeight = 20.sp,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
           )
-          Spacer(modifier = Modifier.height(4.dp))
+          Spacer(modifier = Modifier.height(6.dp))
           Text(
             text = "${formatWatchWeight(recipe.coffeeDoseGrams, weightUnit)} -> ${formatWatchWeight(recipe.waterAmountGrams, weightUnit)}",
             color = BrewLogWearColors.Accent,
-            style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 14.sp),
+            style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 16.sp),
             maxLines = 1,
           )
-          Spacer(modifier = Modifier.height(8.dp))
+          Spacer(modifier = Modifier.height(10.dp))
           Button(
             onClick = onStartBrew,
             modifier = Modifier.fillMaxWidth(),
@@ -105,8 +107,10 @@ fun PreBrewScreen(
           ) {
             Text(
               text = "Start Brew",
+              modifier = Modifier.fillMaxWidth(),
+              textAlign = TextAlign.Center,
               fontWeight = FontWeight.Bold,
-              fontSize = 14.sp,
+              fontSize = 15.sp,
             )
           }
         }
@@ -130,23 +134,25 @@ fun PreBrewScreen(
 
       if (recipe.stages.isNotEmpty()) {
         item(key = "stages_header") {
-          ListHeader {
-            Text(
-              text = "Stages",
-              color = BrewLogWearColors.ForegroundSecondary,
-              fontSize = 11.sp,
-              fontWeight = FontWeight.Medium,
-            )
-          }
+          Text(
+            text = "Stages",
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(top = 6.dp, start = 4.dp, bottom = 2.dp),
+            color = BrewLogWearColors.Accent,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.8.sp,
+          )
         }
 
         items(recipe.stages, key = { it.id }) { stage ->
           Row(
             modifier = Modifier
               .fillMaxWidth()
-              .background(BrewLogWearColors.Panel, RoundedCornerShape(10.dp))
-              .border(1.dp, BrewLogWearColors.PanelBorder, RoundedCornerShape(10.dp))
-              .padding(horizontal = 10.dp, vertical = 8.dp),
+              .background(BrewLogWearColors.Panel, RoundedCornerShape(12.dp))
+              .border(1.dp, BrewLogWearColors.PanelBorder, RoundedCornerShape(12.dp))
+              .padding(horizontal = 12.dp, vertical = 9.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
@@ -154,21 +160,24 @@ fun PreBrewScreen(
               Text(
                 text = stage.name,
                 color = BrewLogWearColors.Foreground,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
               Text(
                 text = formatTimerClock(stage.startSecond),
                 color = BrewLogWearColors.ForegroundMuted,
-                style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 11.sp),
+                style = BrewLogWearColors.TimerNumeralStyle.copy(
+                  fontSize = 11.sp,
+                  fontWeight = FontWeight.Medium,
+                ),
               )
             }
             Text(
               text = formatWatchWeight(stage.targetWaterWeightGrams, weightUnit),
               color = BrewLogWearColors.Accent,
-              style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 12.sp),
+              style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 13.sp),
             )
           }
         }
@@ -182,23 +191,23 @@ private fun SpecRow(label: String, value: String) {
   Row(
     modifier = Modifier
       .fillMaxWidth()
-      .background(BrewLogWearColors.Panel, RoundedCornerShape(8.dp))
-      .border(1.dp, BrewLogWearColors.PanelBorder, RoundedCornerShape(8.dp))
-      .padding(horizontal = 10.dp, vertical = 6.dp),
+      .background(BrewLogWearColors.Panel, RoundedCornerShape(10.dp))
+      .border(1.dp, BrewLogWearColors.PanelBorder, RoundedCornerShape(10.dp))
+      .padding(horizontal = 12.dp, vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(8.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(
       text = label,
       color = BrewLogWearColors.ForegroundSecondary,
-      fontSize = 11.sp,
+      fontSize = 12.sp,
     )
     Text(
       text = value,
       modifier = Modifier.weight(1f),
       color = BrewLogWearColors.Foreground,
-      fontSize = 11.sp,
-      fontWeight = FontWeight.Medium,
+      fontSize = 12.sp,
+      fontWeight = FontWeight.SemiBold,
       textAlign = TextAlign.End,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
