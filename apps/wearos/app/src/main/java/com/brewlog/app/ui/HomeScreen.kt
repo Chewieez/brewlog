@@ -1,7 +1,7 @@
 package com.brewlog.app.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,13 +28,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.ScalingLazyListAnchorType
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
-import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.ListSubHeader
 import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
 import com.brewlog.app.R
 import com.brewlog.app.model.WatchBrewMode
 import com.brewlog.app.model.WatchRecipe
@@ -44,7 +47,6 @@ import com.brewlog.app.model.formatTimerClock
 import com.brewlog.app.model.formatWatchWeight
 import com.brewlog.app.theme.BrewLogWearColors
 import com.brewlog.app.timer.BrewTimerUiState
-import androidx.compose.foundation.Canvas
 
 @Composable
 fun HomeScreen(
@@ -56,7 +58,8 @@ fun HomeScreen(
   onStartFreeBrew: () -> Unit,
   onSelectRecipe: (WatchRecipe) -> Unit,
 ) {
-  val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
+  val listState = rememberTransformingLazyColumnState()
+  val transformationSpec = rememberTransformationSpec()
 
   ScreenScaffold(
     scrollState = listState,
@@ -64,21 +67,20 @@ fun HomeScreen(
       .fillMaxSize()
       .background(BrewLogWearColors.Canvas),
   ) {
-    ScalingLazyColumn(
+    TransformingLazyColumn(
       state = listState,
       modifier = Modifier
         .fillMaxSize()
         .background(BrewLogWearColors.Canvas)
         .testTag("home_list"),
-      anchorType = ScalingLazyListAnchorType.ItemStart,
-      autoCentering = null,
-      contentPadding = PaddingValues(top = 34.dp, bottom = 36.dp, start = 14.dp, end = 14.dp),
+      contentPadding = PaddingValues(top = 20.dp, bottom = 32.dp, start = 12.dp, end = 12.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       item(key = "brand_header") {
         Row(
           modifier = Modifier
             .fillMaxWidth()
+            .shrinkOnTopExit(this, pivotY = 0.6f)
             .padding(bottom = 2.dp),
           horizontalArrangement = Arrangement.Center,
           verticalAlignment = Alignment.CenterVertically,
@@ -103,102 +105,123 @@ fun HomeScreen(
       if (activeSession != null && !activeSession.isFinished) {
         val activeClock = formatTimerClock(activeSession.elapsedSeconds)
         item(key = "active_brew_pill") {
-          Row(
+          TransformingSurfaceBox(
+            transformation = SurfaceTransformation(transformationSpec),
+            containerColor = BrewLogWearColors.Accent,
+            borderColor = BrewLogWearColors.Accent,
+            shape = RoundedCornerShape(20.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
             modifier = Modifier
               .fillMaxWidth()
+              .transformedHeight(this, transformationSpec)
               .clip(RoundedCornerShape(20.dp))
-              .background(BrewLogWearColors.Accent)
-              .clickable(onClick = onOpenActiveBrew)
-              .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+              .clickable(onClick = onOpenActiveBrew),
           ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Column(modifier = Modifier.weight(1f)) {
+                Text(
+                  text = "Active Brew",
+                  color = BrewLogWearColors.Canvas,
+                  fontSize = 14.sp,
+                  fontWeight = FontWeight.Bold,
+                  maxLines = 1,
+                )
+                Text(
+                  text = activeSession.recipe.name,
+                  color = BrewLogWearColors.Canvas.copy(alpha = 0.85f),
+                  fontSize = 11.sp,
+                  fontWeight = FontWeight.Medium,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
+              Spacer(modifier = Modifier.width(8.dp))
               Text(
-                text = "Active Brew",
+                text = activeClock,
                 color = BrewLogWearColors.Canvas,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
+                style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 16.sp),
                 maxLines = 1,
-              )
-              Text(
-                text = activeSession.recipe.name,
-                color = BrewLogWearColors.Canvas.copy(alpha = 0.85f),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
               )
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-              text = activeClock,
-              color = BrewLogWearColors.Canvas,
-              style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 16.sp),
-              maxLines = 1,
-            )
           }
         }
       }
 
       item(key = "free_brew_launcher") {
-        Row(
+        TransformingSurfaceBox(
+          transformation = SurfaceTransformation(transformationSpec),
+          containerColor = BrewLogWearColors.AccentSurface,
+          borderColor = BrewLogWearColors.Accent,
+          shape = RoundedCornerShape(20.dp),
+          contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
           modifier = Modifier
             .fillMaxWidth()
+            .transformedHeight(this, transformationSpec)
             .clip(RoundedCornerShape(20.dp))
-            .background(BrewLogWearColors.AccentSurface)
-            .border(1.5.dp, BrewLogWearColors.Accent, RoundedCornerShape(20.dp))
-            .clickable(onClick = onStartFreeBrew)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-          verticalAlignment = Alignment.CenterVertically,
+            .clickable(onClick = onStartFreeBrew),
         ) {
-          Box(
-            modifier = Modifier
-              .size(30.dp)
-              .clip(CircleShape)
-              .background(BrewLogWearColors.Accent),
-            contentAlignment = Alignment.Center,
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
           ) {
-            Canvas(modifier = Modifier.size(12.dp)) {
-              val path = Path().apply {
-                moveTo(size.width * 0.22f, size.height * 0.12f)
-                lineTo(size.width * 0.88f, size.height * 0.5f)
-                lineTo(size.width * 0.22f, size.height * 0.88f)
-                close()
+            Box(
+              modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(BrewLogWearColors.Accent),
+              contentAlignment = Alignment.Center,
+            ) {
+              Canvas(modifier = Modifier.size(12.dp)) {
+                val path = Path().apply {
+                  moveTo(size.width * 0.22f, size.height * 0.12f)
+                  lineTo(size.width * 0.88f, size.height * 0.5f)
+                  lineTo(size.width * 0.22f, size.height * 0.88f)
+                  close()
+                }
+                drawPath(path, color = BrewLogWearColors.Canvas)
               }
-              drawPath(path, color = BrewLogWearColors.Canvas)
             }
-          }
-          Spacer(modifier = Modifier.width(10.dp))
-          Column(modifier = Modifier.weight(1f)) {
-            Text(
-              text = "Free Brew",
-              color = BrewLogWearColors.Foreground,
-              fontSize = 16.sp,
-              fontWeight = FontWeight.Bold,
-              maxLines = 1,
-            )
-            Text(
-              text = "Stopwatch & Splits",
-              color = BrewLogWearColors.Accent,
-              fontSize = 12.sp,
-              fontWeight = FontWeight.Medium,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = "Free Brew",
+                color = BrewLogWearColors.Foreground,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+              )
+              Text(
+                text = "Stopwatch & Splits",
+                color = BrewLogWearColors.Accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
           }
         }
       }
 
       if (customRecipes.isNotEmpty()) {
         item(key = "header_saved_recipes") {
-          SectionHeaderLabel("Saved Recipes")
+          SectionHeaderLabel(
+            title = "Saved Recipes",
+            modifier = Modifier.transformedHeight(this, transformationSpec),
+            transformation = SurfaceTransformation(transformationSpec),
+          )
         }
 
         items(customRecipes, key = { "custom_${it.id}" }) { recipe ->
           RecipeListItem(
             recipe = recipe,
             weightUnit = weightUnit,
+            modifier = Modifier.transformedHeight(this, transformationSpec),
+            transformation = SurfaceTransformation(transformationSpec),
             onClick = { onSelectRecipe(recipe) },
           )
         }
@@ -206,13 +229,19 @@ fun HomeScreen(
 
       if (presetRecipes.isNotEmpty()) {
         item(key = "header_presets") {
-          SectionHeaderLabel("Presets")
+          SectionHeaderLabel(
+            title = "Presets",
+            modifier = Modifier.transformedHeight(this, transformationSpec),
+            transformation = SurfaceTransformation(transformationSpec),
+          )
         }
 
         items(presetRecipes, key = { "preset_${it.id}" }) { recipe ->
           RecipeListItem(
             recipe = recipe,
             weightUnit = weightUnit,
+            modifier = Modifier.transformedHeight(this, transformationSpec),
+            transformation = SurfaceTransformation(transformationSpec),
             onClick = { onSelectRecipe(recipe) },
           )
         }
@@ -222,75 +251,87 @@ fun HomeScreen(
 }
 
 @Composable
-private fun SectionHeaderLabel(title: String) {
-  Text(
-    text = title,
-    modifier = Modifier
-      .fillMaxWidth()
-      .padding(top = 6.dp, start = 4.dp, bottom = 2.dp),
-    color = BrewLogWearColors.Accent,
-    fontSize = 12.sp,
-    fontWeight = FontWeight.SemiBold,
-    letterSpacing = 0.8.sp,
-  )
+private fun SectionHeaderLabel(
+  title: String,
+  modifier: Modifier = Modifier,
+  transformation: SurfaceTransformation,
+) {
+  ListSubHeader(
+    modifier = modifier.fillMaxWidth(),
+    contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 2.dp),
+    transformation = transformation,
+  ) {
+    Text(
+      text = title,
+      color = BrewLogWearColors.Accent,
+      fontSize = 12.sp,
+      fontWeight = FontWeight.SemiBold,
+      letterSpacing = 0.8.sp,
+    )
+  }
 }
 
 @Composable
 private fun RecipeListItem(
   recipe: WatchRecipe,
   weightUnit: WatchWeightUnit,
+  modifier: Modifier = Modifier,
+  transformation: SurfaceTransformation,
   onClick: () -> Unit,
 ) {
-  val shape = RoundedCornerShape(18.dp)
-  Column(
-    modifier = Modifier
+  TransformingSurfaceBox(
+    transformation = transformation,
+    containerColor = BrewLogWearColors.Panel,
+    borderColor = BrewLogWearColors.PanelBorder,
+    shape = RoundedCornerShape(18.dp),
+    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+    modifier = modifier
       .fillMaxWidth()
-      .clip(shape)
-      .background(BrewLogWearColors.Panel)
-      .border(1.dp, BrewLogWearColors.PanelBorder, shape)
-      .clickable(onClick = onClick)
-      .padding(horizontal = 14.dp, vertical = 11.dp),
+      .clip(RoundedCornerShape(18.dp))
+      .clickable(onClick = onClick),
   ) {
-    Text(
-      text = recipe.name,
-      color = BrewLogWearColors.Foreground,
-      fontSize = 15.sp,
-      fontWeight = FontWeight.SemiBold,
-      lineHeight = 18.sp,
-      maxLines = 2,
-      overflow = TextOverflow.Ellipsis,
-    )
-    Spacer(modifier = Modifier.height(6.dp))
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-      Box(
-        modifier = Modifier
-          .clip(RoundedCornerShape(6.dp))
-          .background(BrewLogWearColors.AccentSurface)
-          .padding(horizontal = 6.dp, vertical = 2.dp),
-      ) {
-        Text(
-          text = formatBrewMethodLabel(recipe.brewMethod),
-          color = BrewLogWearColors.Accent,
-          fontSize = 10.sp,
-          fontWeight = FontWeight.Bold,
-          maxLines = 1,
-        )
-      }
+    Column(modifier = Modifier.fillMaxWidth()) {
       Text(
-        text = "${formatTimerClock(recipe.totalTimeSeconds)} • " +
-          "${formatWatchWeight(recipe.coffeeDoseGrams, weightUnit)}/" +
-          formatWatchWeight(recipe.waterAmountGrams, weightUnit),
-        color = BrewLogWearColors.ForegroundSecondary,
-        style = BrewLogWearColors.TimerNumeralStyle.copy(
-          fontSize = 12.sp,
-          fontWeight = FontWeight.Medium,
-        ),
-        maxLines = 1,
+        text = recipe.name,
+        color = BrewLogWearColors.Foreground,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.SemiBold,
+        lineHeight = 18.sp,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
       )
+      Spacer(modifier = Modifier.height(6.dp))
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Box(
+          modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(BrewLogWearColors.AccentSurface)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        ) {
+          Text(
+            text = formatBrewMethodLabel(recipe.brewMethod),
+            color = BrewLogWearColors.Accent,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+          )
+        }
+        Text(
+          text = "${formatTimerClock(recipe.totalTimeSeconds)} • " +
+            "${formatWatchWeight(recipe.coffeeDoseGrams, weightUnit)}/" +
+            formatWatchWeight(recipe.waterAmountGrams, weightUnit),
+          color = BrewLogWearColors.ForegroundSecondary,
+          style = BrewLogWearColors.TimerNumeralStyle.copy(
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+          ),
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
     }
   }
 }
