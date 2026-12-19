@@ -5,7 +5,6 @@ import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,8 +23,10 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
@@ -73,50 +74,6 @@ fun ActiveBrewScreen(
 ) {
   val displaySeconds = state.elapsedSeconds
 
-  val clockAnchor = remember(state.sessionId) {
-    TimerSmoothAnchor(
-      anchorElapsedMs = state.elapsedMs,
-      anchorRealtimeMs = SystemClock.elapsedRealtime(),
-    )
-  }
-  val smoothElapsedMsState = remember(state.sessionId) {
-    mutableLongStateOf(state.elapsedMs)
-  }
-
-  LaunchedEffect(state.sessionId, state.isRunning, state.isFinished, isAmbient) {
-    val now = SystemClock.elapsedRealtime()
-    clockAnchor.anchorElapsedMs = state.elapsedMs
-    clockAnchor.anchorRealtimeMs = now
-    smoothElapsedMsState.longValue = state.elapsedMs
-
-    if (state.isRunning && !state.isFinished && !isAmbient) {
-      while (isActive) {
-        withInfiniteAnimationFrameNanos {
-          smoothElapsedMsState.longValue = clockAnchor.estimateAt(SystemClock.elapsedRealtime())
-        }
-      }
-    }
-  }
-
-  LaunchedEffect(state.sessionId, state.isRunning, state.isFinished, state.elapsedMs) {
-    val now = SystemClock.elapsedRealtime()
-    if (!state.isRunning || state.isFinished) {
-      clockAnchor.anchorElapsedMs = state.elapsedMs
-      clockAnchor.anchorRealtimeMs = now
-      smoothElapsedMsState.longValue = state.elapsedMs
-    } else {
-      val currentEstimate = clockAnchor.estimateAt(now)
-      val driftedOrReset =
-        state.elapsedMs < clockAnchor.anchorElapsedMs ||
-          abs(currentEstimate - state.elapsedMs) > 150L
-      if (driftedOrReset) {
-        clockAnchor.anchorElapsedMs = state.elapsedMs
-        clockAnchor.anchorRealtimeMs = now
-        smoothElapsedMsState.longValue = state.elapsedMs
-      }
-    }
-  }
-
   if (isAmbient) {
     AmbientActiveBrewFace(
       state = state,
@@ -158,10 +115,7 @@ fun ActiveBrewScreen(
               .shrinkOnTopExit(this, pivotY = 0.82f),
             contentAlignment = Alignment.Center,
           ) {
-          WatchInstrumentBezelCanvas(
-            state = state,
-            elapsedMsProvider = { smoothElapsedMsState.longValue },
-          )
+          WatchInstrumentBezelCanvas(state = state)
 
           Column(
             modifier = Modifier
@@ -502,83 +456,157 @@ private fun FinishBrewButton(
   }
 }
 
+private data class CachedBezelTick(
+  val start: Offset,
+  val end: Offset,
+  val color: Color,
+  val strokeWidth: Float,
+)
+
 @Composable
 private fun WatchInstrumentBezelCanvas(
   state: BrewTimerUiState,
-  elapsedMsProvider: () -> Long,
 ) {
-  Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
-    val strokePx = 4.5.dp.toPx()
-    val inset = strokePx / 2f
-    val arcSize = Size(size.width - strokePx, size.height - strokePx)
-    val topLeft = Offset(inset, inset)
-
-    // Subtle 60-tick watchmaker perimeter inside the arc
-    val center = Offset(size.width / 2f, size.height / 2f)
-    val outerTickRadius = (minOf(size.width, size.height) / 2f) - strokePx - 4.dp.toPx()
-    for (tick in 0 until 60) {
-      val isMajor = tick % 5 == 0
-      val angleRad = Math.toRadians((tick * 6.0) - 90.0)
-      val tickLen = if (isMajor) 5.dp.toPx() else 2.5.dp.toPx()
-      val innerRadius = (outerTickRadius - tickLen).coerceAtLeast(1f)
-      val start = Offset(
-        center.x + (innerRadius * cos(angleRad)).toFloat(),
-        center.y + (innerRadius * sin(angleRad)).toFloat(),
-      )
-      val end = Offset(
-        center.x + (outerTickRadius * cos(angleRad)).toFloat(),
-        center.y + (outerTickRadius * sin(angleRad)).toFloat(),
-      )
-      drawLine(
-        color = if (isMajor) BrewLogWearColors.ForegroundMuted.copy(alpha = 0.55f) else BrewLogWearColors.PanelBorder,
-        start = start,
-        end = end,
-        strokeWidth = if (isMajor) 1.5.dp.toPx() else 1.dp.toPx(),
-        cap = StrokeCap.Round,
-      )
-    }
-
-    drawArc(
-      color = BrewLogWearColors.Panel,
-      startAngle = -90f,
-      sweepAngle = 360f,
-      useCenter = false,
-      topLeft = topLeft,
-      size = arcSize,
-      style = Stroke(width = strokePx, cap = StrokeCap.Round),
+  val clockAnchor = remember(state.sessionId) {
+    TimerSmoothAnchor(
+      anchorElapsedMs = state.elapsedMs,
+      anchorRealtimeMs = SystemClock.elapsedRealtime(),
     )
+  }
+  val smoothElapsedMsState = remember(state.sessionId) {
+    mutableLongStateOf(state.elapsedMs)
+  }
 
-    val dialAngles = computeDialSweepAngles(state, elapsedMsProvider())
+  LaunchedEffect(state.sessionId, state.isRunning, state.isFinished) {
+    val now = SystemClock.elapsedRealtime()
+    clockAnchor.anchorElapsedMs = state.elapsedMs
+    clockAnchor.anchorRealtimeMs = now
+    smoothElapsedMsState.longValue = state.elapsedMs
 
-    drawArc(
-      color = BrewLogWearColors.Accent,
-      startAngle = -90f,
-      sweepAngle = dialAngles.primarySweepDegrees,
-      useCenter = false,
-      topLeft = topLeft,
-      size = arcSize,
-      style = Stroke(width = strokePx, cap = StrokeCap.Round),
-    )
-
-    val totalProgress = dialAngles.totalProgress
-    if (totalProgress != null) {
-      val innerOffset = strokePx + 11.dp.toPx()
-      val innerStroke = 2.dp.toPx()
-      val innerSize = Size(
-        (size.width - innerOffset * 2f).coerceAtLeast(1f),
-        (size.height - innerOffset * 2f).coerceAtLeast(1f),
-      )
-      drawArc(
-        color = BrewLogWearColors.ForegroundMuted.copy(alpha = 0.45f),
-        startAngle = -90f,
-        sweepAngle = 360f * totalProgress.coerceIn(0f, 1f),
-        useCenter = false,
-        topLeft = Offset(innerOffset, innerOffset),
-        size = innerSize,
-        style = Stroke(width = innerStroke, cap = StrokeCap.Round),
-      )
+    if (state.isRunning && !state.isFinished) {
+      while (isActive) {
+        withInfiniteAnimationFrameNanos {
+          smoothElapsedMsState.longValue = clockAnchor.estimateAt(SystemClock.elapsedRealtime())
+        }
+      }
     }
   }
+
+  LaunchedEffect(state.sessionId, state.isRunning, state.isFinished, state.elapsedMs) {
+    val now = SystemClock.elapsedRealtime()
+    if (!state.isRunning || state.isFinished) {
+      clockAnchor.anchorElapsedMs = state.elapsedMs
+      clockAnchor.anchorRealtimeMs = now
+      smoothElapsedMsState.longValue = state.elapsedMs
+    } else {
+      val currentEstimate = clockAnchor.estimateAt(now)
+      val driftedOrReset =
+        state.elapsedMs < clockAnchor.anchorElapsedMs ||
+          abs(currentEstimate - state.elapsedMs) > 150L
+      if (driftedOrReset) {
+        clockAnchor.anchorElapsedMs = state.elapsedMs
+        clockAnchor.anchorRealtimeMs = now
+        smoothElapsedMsState.longValue = state.elapsedMs
+      }
+    }
+  }
+
+  Box(
+    modifier = Modifier
+      .fillMaxSize()
+      .padding(4.dp)
+      .drawWithCache {
+        val strokePx = 4.5.dp.toPx()
+        val inset = strokePx / 2f
+        val arcSize = Size(size.width - strokePx, size.height - strokePx)
+        val topLeft = Offset(inset, inset)
+        val arcStrokeStyle = Stroke(width = strokePx, cap = StrokeCap.Round)
+
+        // Precompute static 60-tick watchmaker perimeter when canvas size changes.
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val outerTickRadius = (minOf(size.width, size.height) / 2f) - strokePx - 4.dp.toPx()
+        val minorTickColor = BrewLogWearColors.PanelBorder
+        val majorTickColor = BrewLogWearColors.ForegroundMuted.copy(alpha = 0.55f)
+        val minorStrokePx = 1.dp.toPx()
+        val majorStrokePx = 1.5.dp.toPx()
+        val minorLenPx = 2.5.dp.toPx()
+        val majorLenPx = 5.dp.toPx()
+        val tickLines = List(60) { tick ->
+          val isMajor = tick % 5 == 0
+          val angleRad = Math.toRadians((tick * 6.0) - 90.0)
+          val tickLen = if (isMajor) majorLenPx else minorLenPx
+          val innerRadius = (outerTickRadius - tickLen).coerceAtLeast(1f)
+          CachedBezelTick(
+            start = Offset(
+              center.x + (innerRadius * cos(angleRad)).toFloat(),
+              center.y + (innerRadius * sin(angleRad)).toFloat(),
+            ),
+            end = Offset(
+              center.x + (outerTickRadius * cos(angleRad)).toFloat(),
+              center.y + (outerTickRadius * sin(angleRad)).toFloat(),
+            ),
+            color = if (isMajor) majorTickColor else minorTickColor,
+            strokeWidth = if (isMajor) majorStrokePx else minorStrokePx,
+          )
+        }
+
+        val innerOffset = strokePx + 11.dp.toPx()
+        val innerTopLeft = Offset(innerOffset, innerOffset)
+        val innerSize = Size(
+          (size.width - innerOffset * 2f).coerceAtLeast(1f),
+          (size.height - innerOffset * 2f).coerceAtLeast(1f),
+        )
+        val innerStrokeStyle = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+        val innerArcColor = BrewLogWearColors.ForegroundMuted.copy(alpha = 0.45f)
+
+        onDrawBehind {
+          for (tick in tickLines) {
+            drawLine(
+              color = tick.color,
+              start = tick.start,
+              end = tick.end,
+              strokeWidth = tick.strokeWidth,
+              cap = StrokeCap.Round,
+            )
+          }
+
+          drawArc(
+            color = BrewLogWearColors.Panel,
+            startAngle = -90f,
+            sweepAngle = 360f,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = arcStrokeStyle,
+          )
+
+          val dialAngles = computeDialSweepAngles(state, smoothElapsedMsState.longValue)
+
+          drawArc(
+            color = BrewLogWearColors.Accent,
+            startAngle = -90f,
+            sweepAngle = dialAngles.primarySweepDegrees,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = arcStrokeStyle,
+          )
+
+          val totalProgress = dialAngles.totalProgress
+          if (totalProgress != null) {
+            drawArc(
+              color = innerArcColor,
+              startAngle = -90f,
+              sweepAngle = 360f * totalProgress.coerceIn(0f, 1f),
+              useCenter = false,
+              topLeft = innerTopLeft,
+              size = innerSize,
+              style = innerStrokeStyle,
+            )
+          }
+        }
+      },
+  )
 }
 
 private class TimerSmoothAnchor(

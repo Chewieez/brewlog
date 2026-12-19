@@ -20,7 +20,6 @@ import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
 import com.brewlog.app.BrewLogWearApplication
 import com.brewlog.app.R
-import com.brewlog.app.model.WatchBrewMode
 import com.brewlog.app.model.formatTimerClock
 import com.brewlog.app.timer.BrewTimerUiState
 import kotlinx.coroutines.CoroutineScope

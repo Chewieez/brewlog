@@ -38,7 +38,6 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import com.brewlog.app.R
-import com.brewlog.app.model.WatchBrewMode
 import com.brewlog.app.model.WatchRecipe
 import com.brewlog.app.model.WatchWeightUnit
 import com.brewlog.app.model.formatBrewMethodLabel
