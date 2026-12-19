@@ -254,4 +254,63 @@ class WearScreensTest {
     assertEquals(1, doneCalls)
     assertEquals(0, brewAgainCalls)
   }
+
+  @Test
+  fun computeDialSweepAnglesInterpolatesSubSecondProgressSmoothlyAcrossModes() {
+    val freeStateRunning = BrewTimerUiState(
+      sessionId = "free-smooth",
+      isPhoneLinkedSession = false,
+      mode = WatchBrewMode.FREE_BREW,
+      recipe = customRecipe.copy(id = "free", name = "Free Brew", totalTimeSeconds = 0, stages = emptyList()),
+      isRunning = true,
+      isFinished = false,
+      elapsedMs = 0L,
+      elapsedSeconds = 0,
+      remainingSeconds = 0,
+      currentStageIndex = 0,
+      currentStage = null,
+      nextStage = null,
+      stageProgress = 0f,
+      totalProgress = 0f,
+      splits = emptyList(),
+      weightUnit = WatchWeightUnit.METRIC,
+      temperatureUnit = WatchTempUnit.CELSIUS,
+    )
+
+    assertEquals(0f, computeDialSweepAngles(freeStateRunning, 0L).primarySweepDegrees, 0.01f)
+    assertEquals(3f, computeDialSweepAngles(freeStateRunning, 500L).primarySweepDegrees, 0.01f)
+    assertEquals(93f, computeDialSweepAngles(freeStateRunning, 15_500L).primarySweepDegrees, 0.01f)
+    assertEquals(357f, computeDialSweepAngles(freeStateRunning, 59_500L).primarySweepDegrees, 0.01f)
+    assertEquals(0f, computeDialSweepAngles(freeStateRunning, 60_000L).primarySweepDegrees, 0.01f)
+    assertEquals(360f, computeDialSweepAngles(freeStateRunning.copy(isRunning = false), 60_000L).primarySweepDegrees, 0.01f)
+    assertEquals(91.5f, computeDialSweepAngles(freeStateRunning, 75_250L).primarySweepDegrees, 0.01f)
+
+    val recipeState = BrewTimerUiState(
+      sessionId = "recipe-smooth",
+      isPhoneLinkedSession = false,
+      mode = WatchBrewMode.RECIPE,
+      recipe = customRecipe, // Bloom: 0..45s, Main Pour: 45..120s, total: 180s
+      isRunning = true,
+      isFinished = false,
+      elapsedMs = 0L,
+      elapsedSeconds = 0,
+      remainingSeconds = 180,
+      currentStageIndex = 0,
+      currentStage = customRecipe.stages[0],
+      nextStage = customRecipe.stages[1],
+      stageProgress = 0f,
+      totalProgress = 0f,
+      splits = emptyList(),
+      weightUnit = WatchWeightUnit.METRIC,
+      temperatureUnit = WatchTempUnit.CELSIUS,
+    )
+
+    val midBloom = computeDialSweepAngles(recipeState, 22_500L)
+    assertEquals(180f, midBloom.primarySweepDegrees, 0.01f)
+    assertEquals(0.125f, midBloom.totalProgress ?: 0f, 0.001f)
+
+    val intoSecondStage = computeDialSweepAngles(recipeState, 45_750L)
+    assertEquals(3.6f, intoSecondStage.primarySweepDegrees, 0.01f)
+    assertEquals(45.75f / 180f, intoSecondStage.totalProgress ?: 0f, 0.001f)
+  }
 }

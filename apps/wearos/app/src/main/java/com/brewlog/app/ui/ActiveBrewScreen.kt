@@ -1,5 +1,7 @@
 package com.brewlog.app.ui
 
+import android.os.SystemClock
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -19,6 +21,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -38,10 +43,13 @@ import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.SwitchButtonDefaults
 import androidx.wear.compose.material3.Text
 import com.brewlog.app.model.WatchBrewMode
+import com.brewlog.app.model.WatchStage
 import com.brewlog.app.model.formatTimerClock
 import com.brewlog.app.model.formatWatchWeight
 import com.brewlog.app.theme.BrewLogWearColors
 import com.brewlog.app.timer.BrewTimerUiState
+import kotlinx.coroutines.isActive
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -60,6 +68,50 @@ fun ActiveBrewScreen(
     state.remainingSeconds
   } else {
     state.elapsedSeconds
+  }
+
+  val clockAnchor = remember(state.sessionId) {
+    TimerSmoothAnchor(
+      anchorElapsedMs = state.elapsedMs,
+      anchorRealtimeMs = SystemClock.elapsedRealtime(),
+    )
+  }
+  val smoothElapsedMsState = remember(state.sessionId) {
+    mutableLongStateOf(state.elapsedMs)
+  }
+
+  LaunchedEffect(state.sessionId, state.isRunning, state.isFinished, isAmbient) {
+    val now = SystemClock.elapsedRealtime()
+    clockAnchor.anchorElapsedMs = state.elapsedMs
+    clockAnchor.anchorRealtimeMs = now
+    smoothElapsedMsState.longValue = state.elapsedMs
+
+    if (state.isRunning && !state.isFinished && !isAmbient) {
+      while (isActive) {
+        withInfiniteAnimationFrameNanos {
+          smoothElapsedMsState.longValue = clockAnchor.estimateAt(SystemClock.elapsedRealtime())
+        }
+      }
+    }
+  }
+
+  LaunchedEffect(state.sessionId, state.isRunning, state.isFinished, state.elapsedMs) {
+    val now = SystemClock.elapsedRealtime()
+    if (!state.isRunning || state.isFinished) {
+      clockAnchor.anchorElapsedMs = state.elapsedMs
+      clockAnchor.anchorRealtimeMs = now
+      smoothElapsedMsState.longValue = state.elapsedMs
+    } else {
+      val currentEstimate = clockAnchor.estimateAt(now)
+      val driftedOrReset =
+        state.elapsedMs < clockAnchor.anchorElapsedMs ||
+          abs(currentEstimate - state.elapsedMs) > 150L
+      if (driftedOrReset) {
+        clockAnchor.anchorElapsedMs = state.elapsedMs
+        clockAnchor.anchorRealtimeMs = now
+        smoothElapsedMsState.longValue = state.elapsedMs
+      }
+    }
   }
 
   if (isAmbient) {
@@ -99,10 +151,8 @@ fun ActiveBrewScreen(
           contentAlignment = Alignment.Center,
         ) {
           WatchInstrumentBezelCanvas(
-            mode = state.mode,
-            stageProgress = state.stageProgress,
-            totalProgress = state.totalProgress,
-            elapsedSeconds = state.elapsedSeconds,
+            state = state,
+            elapsedMsProvider = { smoothElapsedMsState.longValue },
           )
 
           Column(
@@ -408,10 +458,8 @@ fun ActiveBrewScreen(
 
 @Composable
 private fun WatchInstrumentBezelCanvas(
-  mode: WatchBrewMode,
-  stageProgress: Float,
-  totalProgress: Float,
-  elapsedSeconds: Int,
+  state: BrewTimerUiState,
+  elapsedMsProvider: () -> Long,
 ) {
   Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
     val strokePx = 4.5.dp.toPx()
@@ -454,24 +502,20 @@ private fun WatchInstrumentBezelCanvas(
       style = Stroke(width = strokePx, cap = StrokeCap.Round),
     )
 
-    val primarySweep = if (mode == WatchBrewMode.RECIPE) {
-      360f * stageProgress.coerceIn(0f, 1f)
-    } else {
-      val secInMinute = elapsedSeconds % 60
-      if (elapsedSeconds > 0 && secInMinute == 0) 360f else (secInMinute / 60f) * 360f
-    }
+    val dialAngles = computeDialSweepAngles(state, elapsedMsProvider())
 
     drawArc(
       color = BrewLogWearColors.Accent,
       startAngle = -90f,
-      sweepAngle = primarySweep,
+      sweepAngle = dialAngles.primarySweepDegrees,
       useCenter = false,
       topLeft = topLeft,
       size = arcSize,
       style = Stroke(width = strokePx, cap = StrokeCap.Round),
     )
 
-    if (mode == WatchBrewMode.RECIPE) {
+    val totalProgress = dialAngles.totalProgress
+    if (totalProgress != null) {
       val innerOffset = strokePx + 11.dp.toPx()
       val innerStroke = 2.dp.toPx()
       val innerSize = Size(
@@ -489,6 +533,80 @@ private fun WatchInstrumentBezelCanvas(
       )
     }
   }
+}
+
+private class TimerSmoothAnchor(
+  var anchorElapsedMs: Long,
+  var anchorRealtimeMs: Long,
+) {
+  fun estimateAt(realtimeMs: Long): Long = anchorElapsedMs + maxOf(0L, realtimeMs - anchorRealtimeMs)
+}
+
+internal data class DialSweepAngles(
+  val primarySweepDegrees: Float,
+  val totalProgress: Float?,
+)
+
+internal fun computeDialSweepAngles(
+  state: BrewTimerUiState,
+  elapsedMs: Long,
+): DialSweepAngles {
+  if (state.mode == WatchBrewMode.RECIPE) {
+    val stages = state.recipe.stages
+    val elapsedSec = (elapsedMs / 1000L).toInt()
+    val stage = resolveStageForElapsedSeconds(stages, elapsedSec) ?: state.currentStage
+
+    val stageProgress = when {
+      state.isFinished -> 1f
+      stage != null && stage.durationSeconds > 0 -> {
+        val stageElapsedSec = (elapsedMs / 1000.0) - stage.startSecond
+        (stageElapsedSec / stage.durationSeconds.toDouble()).toFloat().coerceIn(0f, 1f)
+      }
+      else -> state.stageProgress.coerceIn(0f, 1f)
+    }
+
+    val totalProgress = when {
+      state.isFinished -> 1f
+      state.recipe.totalTimeSeconds > 0 -> {
+        ((elapsedMs / 1000.0) / state.recipe.totalTimeSeconds.toDouble()).toFloat().coerceIn(0f, 1f)
+      }
+      else -> state.totalProgress.coerceIn(0f, 1f)
+    }
+
+    return DialSweepAngles(
+      primarySweepDegrees = 360f * stageProgress,
+      totalProgress = totalProgress,
+    )
+  }
+
+  val clampedMs = maxOf(0L, elapsedMs)
+  val msInMinute = clampedMs % 60_000L
+  val primarySweep = if (!state.isRunning && clampedMs > 0L && msInMinute == 0L) {
+    360f
+  } else {
+    (msInMinute / 60_000f) * 360f
+  }
+  return DialSweepAngles(
+    primarySweepDegrees = primarySweep,
+    totalProgress = null,
+  )
+}
+
+private fun resolveStageForElapsedSeconds(
+  stages: List<WatchStage>,
+  elapsedSeconds: Int,
+): WatchStage? {
+  if (stages.isEmpty()) return null
+  var active = stages[0]
+  for (stage in stages) {
+    if (elapsedSeconds >= stage.startSecond && elapsedSeconds < stage.startSecond + stage.durationSeconds) {
+      return stage
+    }
+    if (elapsedSeconds >= stage.startSecond + stage.durationSeconds) {
+      active = stage
+    }
+  }
+  return active
 }
 
 @Composable
