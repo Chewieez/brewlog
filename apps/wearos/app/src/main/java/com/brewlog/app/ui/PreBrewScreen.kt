@@ -60,14 +60,14 @@ fun PreBrewScreen(
         .background(BrewLogWearColors.Canvas),
       anchorType = ScalingLazyListAnchorType.ItemStart,
       autoCentering = null,
-      contentPadding = PaddingValues(top = 34.dp, bottom = 36.dp, start = 14.dp, end = 14.dp),
+      contentPadding = PaddingValues(top = 22.dp, bottom = 36.dp, start = 14.dp, end = 14.dp),
       verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       item(key = "pre_brew_hero") {
         Column(
           modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 2.dp),
           horizontalAlignment = Alignment.CenterHorizontally,
         ) {
           Text(
@@ -78,9 +78,10 @@ fun PreBrewScreen(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
-          Spacer(modifier = Modifier.height(4.dp))
+          Spacer(modifier = Modifier.height(2.dp))
           Text(
             text = recipe.name,
+            modifier = Modifier.padding(horizontal = 12.dp),
             color = BrewLogWearColors.Foreground,
             fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
@@ -89,17 +90,20 @@ fun PreBrewScreen(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
           )
-          Spacer(modifier = Modifier.height(6.dp))
+          Spacer(modifier = Modifier.height(4.dp))
           Text(
             text = "${formatWatchWeight(recipe.coffeeDoseGrams, weightUnit)} -> ${formatWatchWeight(recipe.waterAmountGrams, weightUnit)}",
             color = BrewLogWearColors.Accent,
             style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 16.sp),
             maxLines = 1,
           )
-          Spacer(modifier = Modifier.height(10.dp))
+          Spacer(modifier = Modifier.height(8.dp))
           Button(
             onClick = onStartBrew,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+              .fillMaxWidth(0.68f)
+              .height(40.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
             colors = ButtonDefaults.buttonColors(
               containerColor = BrewLogWearColors.Accent,
               contentColor = BrewLogWearColors.Canvas,
@@ -110,7 +114,8 @@ fun PreBrewScreen(
               modifier = Modifier.fillMaxWidth(),
               textAlign = TextAlign.Center,
               fontWeight = FontWeight.Bold,
-              fontSize = 15.sp,
+              fontSize = 14.sp,
+              maxLines = 1,
             )
           }
         }

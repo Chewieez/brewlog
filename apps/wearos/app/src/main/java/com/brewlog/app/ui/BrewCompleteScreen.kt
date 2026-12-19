@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,40 +50,43 @@ fun BrewCompleteScreen(
         .fillMaxSize()
         .background(BrewLogWearColors.Canvas)
         .verticalScroll(scrollState)
-        .padding(horizontal = 18.dp, vertical = 24.dp),
+        .padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 22.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.Center,
     ) {
       Text(
         text = "Brew Complete",
         color = BrewLogWearColors.StatusSuccess,
-        fontSize = 14.sp,
+        fontSize = 13.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 0.6.sp,
         textAlign = TextAlign.Center,
       )
-      Spacer(modifier = Modifier.height(6.dp))
+      Spacer(modifier = Modifier.height(3.dp))
       Text(
         text = formatTimerClock(elapsedSeconds),
         color = BrewLogWearColors.Foreground,
-        style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 38.sp),
+        style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 34.sp),
         maxLines = 1,
       )
-      Spacer(modifier = Modifier.height(4.dp))
+      Spacer(modifier = Modifier.height(3.dp))
       val splitWord = if (splitCount == 1) "split" else "splits"
       Text(
         text = if (mode == WatchBrewMode.FREE_BREW) "$splitCount $splitWord" else recipeName,
         color = BrewLogWearColors.ForegroundSecondary,
-        fontSize = 13.sp,
+        fontSize = 12.sp,
         fontWeight = FontWeight.Medium,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         textAlign = TextAlign.Center,
       )
-      Spacer(modifier = Modifier.height(14.dp))
+      Spacer(modifier = Modifier.height(8.dp))
       Button(
         onClick = onDone,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+          .fillMaxWidth(0.62f)
+          .height(36.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
         colors = ButtonDefaults.buttonColors(
           containerColor = BrewLogWearColors.Accent,
           contentColor = BrewLogWearColors.Canvas,
@@ -94,12 +98,16 @@ fun BrewCompleteScreen(
           textAlign = TextAlign.Center,
           fontWeight = FontWeight.Bold,
           fontSize = 14.sp,
+          maxLines = 1,
         )
       }
-      Spacer(modifier = Modifier.height(6.dp))
+      Spacer(modifier = Modifier.height(5.dp))
       Button(
         onClick = onBrewAgain,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+          .fillMaxWidth(0.52f)
+          .height(33.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp),
         colors = ButtonDefaults.buttonColors(
           containerColor = BrewLogWearColors.Panel,
           contentColor = BrewLogWearColors.Foreground,
@@ -111,7 +119,8 @@ fun BrewCompleteScreen(
           modifier = Modifier.fillMaxWidth(),
           textAlign = TextAlign.Center,
           fontWeight = FontWeight.SemiBold,
-          fontSize = 14.sp,
+          fontSize = 12.sp,
+          maxLines = 1,
         )
       }
     }

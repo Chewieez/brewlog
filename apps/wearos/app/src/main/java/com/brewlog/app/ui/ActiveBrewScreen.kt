@@ -240,13 +240,13 @@ fun ActiveBrewScreen(
               }
             }
 
-            Spacer(modifier = Modifier.height(if (compactViewport) 4.dp else 6.dp))
+            Spacer(modifier = Modifier.height(if (compactViewport) 4.dp else 5.dp))
 
             Button(
               onClick = onPauseResume,
               modifier = Modifier
-                .fillMaxWidth(0.76f)
-                .height(if (compactViewport) 36.dp else 40.dp),
+                .fillMaxWidth(0.68f)
+                .height(if (compactViewport) 34.dp else 38.dp),
               contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
               colors = ButtonDefaults.buttonColors(
                 containerColor = BrewLogWearColors.Accent,
@@ -268,8 +268,8 @@ fun ActiveBrewScreen(
                 Spacer(modifier = Modifier.height(4.dp))
                 FinishBrewButton(
                   modifier = Modifier
-                    .fillMaxWidth(0.56f)
-                    .height(34.dp),
+                    .fillMaxWidth(0.46f)
+                    .height(32.dp),
                   onClick = onFinish,
                 )
               }
