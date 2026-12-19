@@ -3,6 +3,9 @@ package com.brewlog.app.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -71,6 +74,9 @@ class WearScreensTest {
   @Test
   @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
   fun homeScreenRendersFreeBrewSavedRecipesAndPresetsOnSmallRoundViewport() {
+    var freeBrewClicks = 0
+    var selectedRecipeId: String? = null
+
     composeTestRule.setContent {
       BrewLogWearTheme {
         HomeScreen(
@@ -79,17 +85,26 @@ class WearScreensTest {
           weightUnit = WatchWeightUnit.METRIC,
           activeSession = null,
           onOpenActiveBrew = {},
-          onStartFreeBrew = {},
-          onSelectRecipe = {},
+          onStartFreeBrew = { freeBrewClicks++ },
+          onSelectRecipe = { selectedRecipeId = it.id },
         )
       }
     }
 
-    composeTestRule.onNodeWithText("Free Brew").assertIsDisplayed()
+    val buttonRole = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+    composeTestRule.onNode(buttonRole and hasText("Free Brew"))
+      .assertIsDisplayed()
+      .performClick()
+    assertEquals(1, freeBrewClicks)
+
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Saved Recipes"))
     composeTestRule.onNodeWithText("Saved Recipes").assertIsDisplayed()
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Morning V60"))
-    composeTestRule.onNodeWithText("Morning V60").assertIsDisplayed()
+    composeTestRule.onNode(buttonRole and hasText("Morning V60"))
+      .assertIsDisplayed()
+      .performClick()
+    assertEquals(customRecipe.id, selectedRecipeId)
+
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Presets"))
     composeTestRule.onNodeWithText("Presets").assertIsDisplayed()
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Ultimate V60"))

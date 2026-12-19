@@ -2,7 +2,6 @@ package com.brewlog.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -111,11 +110,10 @@ fun HomeScreen(
             borderColor = BrewLogWearColors.Accent,
             shape = RoundedCornerShape(20.dp),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+            onClick = onOpenActiveBrew,
             modifier = Modifier
               .fillMaxWidth()
-              .transformedHeight(this, transformationSpec)
-              .clip(RoundedCornerShape(20.dp))
-              .clickable(onClick = onOpenActiveBrew),
+              .transformedHeight(this, transformationSpec),
           ) {
             Row(
               modifier = Modifier.fillMaxWidth(),
@@ -158,11 +156,10 @@ fun HomeScreen(
           borderColor = BrewLogWearColors.Accent,
           shape = RoundedCornerShape(20.dp),
           contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+          onClick = onStartFreeBrew,
           modifier = Modifier
             .fillMaxWidth()
-            .transformedHeight(this, transformationSpec)
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onStartFreeBrew),
+            .transformedHeight(this, transformationSpec),
         ) {
           Row(
             modifier = Modifier.fillMaxWidth(),
@@ -285,10 +282,8 @@ private fun RecipeListItem(
     borderColor = BrewLogWearColors.PanelBorder,
     shape = RoundedCornerShape(18.dp),
     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
-    modifier = modifier
-      .fillMaxWidth()
-      .clip(RoundedCornerShape(18.dp))
-      .clickable(onClick = onClick),
+    onClick = onClick,
+    modifier = modifier.fillMaxWidth(),
   ) {
     Column(modifier = Modifier.fillMaxWidth()) {
       Text(
