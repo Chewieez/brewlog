@@ -160,7 +160,7 @@ class WearScreensTest {
       }
     }
 
-    composeTestRule.onNodeWithText("02:15").assertIsDisplayed()
+    composeTestRule.onNodeWithText("00:45").assertIsDisplayed()
     composeTestRule.onNodeWithText("-> 300g").assertIsDisplayed()
     composeTestRule.onNodeWithText("Pause").assertIsDisplayed()
 
@@ -170,9 +170,58 @@ class WearScreensTest {
     composeTestRule.waitForIdle()
 
     composeTestRule.onNodeWithTag("active_brew_ambient_root").assertIsDisplayed()
-    composeTestRule.onNodeWithText("02:15").assertIsDisplayed()
+    composeTestRule.onNodeWithText("00:45").assertIsDisplayed()
     composeTestRule.onNodeWithText("-> 300g").assertIsDisplayed()
     composeTestRule.onNodeWithText("Pause").assertDoesNotExist()
+  }
+
+  @Test
+  fun activeBrewScreenRecipeModeHidesFinishUntilPausedThenCompletes() {
+    var isRunning by mutableStateOf(true)
+    var finished = false
+    val baseRecipeState = BrewTimerUiState(
+      sessionId = "recipe-finish-1",
+      isPhoneLinkedSession = false,
+      mode = WatchBrewMode.RECIPE,
+      recipe = customRecipe,
+      isRunning = true,
+      isFinished = false,
+      elapsedMs = 45_000L,
+      elapsedSeconds = 45,
+      remainingSeconds = 135,
+      currentStageIndex = 1,
+      currentStage = customRecipe.stages[1],
+      nextStage = null,
+      stageProgress = 0.0f,
+      totalProgress = 0.25f,
+      splits = emptyList(),
+      weightUnit = WatchWeightUnit.METRIC,
+      temperatureUnit = WatchTempUnit.CELSIUS,
+    )
+
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        ActiveBrewScreen(
+          state = baseRecipeState.copy(isRunning = isRunning),
+          hapticsEnabled = true,
+          isAmbient = false,
+          onPauseResume = { isRunning = !isRunning },
+          onReset = {},
+          onSplit = {},
+          onFinish = { finished = true },
+          onToggleHaptics = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("00:45").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Finish").assertDoesNotExist()
+    composeTestRule.onNodeWithText("Pause").assertIsDisplayed().performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithText("Resume").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Finish").assertIsDisplayed().performClick()
+    assertTrue(finished)
   }
 
   @Test

@@ -293,11 +293,7 @@ class BrewTimerForegroundService : Service() {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
 
-      val clockText = if (state.mode == WatchBrewMode.RECIPE && state.recipe.totalTimeSeconds > 0) {
-        formatTimerClock(state.remainingSeconds)
-      } else {
-        formatTimerClock(state.elapsedSeconds)
-      }
+      val clockText = formatTimerClock(state.elapsedSeconds)
       val stageLabel = state.currentStage?.name ?: state.recipe.name
       val contentText = "$stageLabel - $clockText"
 

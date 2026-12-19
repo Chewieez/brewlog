@@ -101,13 +101,7 @@ fun HomeScreen(
       }
 
       if (activeSession != null && !activeSession.isFinished) {
-        val activeClock = if (activeSession.mode == WatchBrewMode.RECIPE &&
-          activeSession.recipe.totalTimeSeconds > 0
-        ) {
-          formatTimerClock(activeSession.remainingSeconds)
-        } else {
-          formatTimerClock(activeSession.elapsedSeconds)
-        }
+        val activeClock = formatTimerClock(activeSession.elapsedSeconds)
         item(key = "active_brew_pill") {
           Row(
             modifier = Modifier

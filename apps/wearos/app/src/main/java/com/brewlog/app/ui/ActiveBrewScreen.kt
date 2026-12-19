@@ -64,11 +64,7 @@ fun ActiveBrewScreen(
   onFinish: () -> Unit,
   onToggleHaptics: (Boolean) -> Unit,
 ) {
-  val displaySeconds = if (state.mode == WatchBrewMode.RECIPE && state.recipe.totalTimeSeconds > 0) {
-    state.remainingSeconds
-  } else {
-    state.elapsedSeconds
-  }
+  val displaySeconds = state.elapsedSeconds
 
   val clockAnchor = remember(state.sessionId) {
     TimerSmoothAnchor(
@@ -126,6 +122,7 @@ fun ActiveBrewScreen(
 
   ScreenScaffold(
     scrollState = scrollState,
+    timeText = {},
     modifier = Modifier
       .fillMaxSize()
       .background(BrewLogWearColors.Canvas),
@@ -137,7 +134,12 @@ fun ActiveBrewScreen(
     ) {
       val viewportHeight = maxHeight
       val compactViewport = viewportHeight < 210.dp
-      val clockFontSize = if (compactViewport) 36.sp else 44.sp
+      val clockFontSize = when {
+        compactViewport && state.mode == WatchBrewMode.RECIPE -> 34.sp
+        compactViewport -> 36.sp
+        state.mode == WatchBrewMode.RECIPE -> 40.sp
+        else -> 44.sp
+      }
 
       Column(
         modifier = Modifier
@@ -161,8 +163,8 @@ fun ActiveBrewScreen(
               .padding(
                 start = 18.dp,
                 end = 18.dp,
-                top = if (compactViewport) 18.dp else 22.dp,
-                bottom = if (compactViewport) 10.dp else 14.dp,
+                top = if (compactViewport) 14.dp else 18.dp,
+                bottom = if (compactViewport) 8.dp else 10.dp,
               ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -238,119 +240,65 @@ fun ActiveBrewScreen(
               }
             }
 
-            Spacer(modifier = Modifier.height(if (compactViewport) 6.dp else 8.dp))
+            Spacer(modifier = Modifier.height(if (compactViewport) 4.dp else 6.dp))
+
+            Button(
+              onClick = onPauseResume,
+              modifier = Modifier
+                .fillMaxWidth(0.76f)
+                .height(if (compactViewport) 36.dp else 40.dp),
+              contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+              colors = ButtonDefaults.buttonColors(
+                containerColor = BrewLogWearColors.Accent,
+                contentColor = BrewLogWearColors.Canvas,
+              ),
+            ) {
+              Text(
+                text = if (state.isRunning) "Pause" else "Resume",
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                maxLines = 1,
+              )
+            }
 
             if (state.mode == WatchBrewMode.RECIPE) {
-              Button(
-                onClick = onPauseResume,
-                modifier = Modifier
-                  .fillMaxWidth(0.76f)
-                  .height(40.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                colors = ButtonDefaults.buttonColors(
-                  containerColor = BrewLogWearColors.Accent,
-                  contentColor = BrewLogWearColors.Canvas,
-                ),
-              ) {
-                Text(
-                  text = if (state.isRunning) "Pause" else "Resume",
-                  modifier = Modifier.fillMaxWidth(),
-                  textAlign = TextAlign.Center,
-                  fontWeight = FontWeight.Bold,
-                  fontSize = 14.sp,
-                )
-              }
-            } else {
-              Button(
-                onClick = onPauseResume,
-                modifier = Modifier
-                  .fillMaxWidth(0.76f)
-                  .height(if (compactViewport) 38.dp else 42.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                colors = ButtonDefaults.buttonColors(
-                  containerColor = BrewLogWearColors.Accent,
-                  contentColor = BrewLogWearColors.Canvas,
-                ),
-              ) {
-                Text(
-                  text = if (state.isRunning) "Pause" else "Resume",
-                  modifier = Modifier.fillMaxWidth(),
-                  textAlign = TextAlign.Center,
-                  fontWeight = FontWeight.Bold,
-                  fontSize = 14.sp,
-                  maxLines = 1,
-                )
-              }
-              Spacer(modifier = Modifier.height(5.dp))
-              if (state.isRunning) {
-                Button(
-                  onClick = onSplit,
+              if (!state.isRunning) {
+                Spacer(modifier = Modifier.height(4.dp))
+                FinishBrewButton(
                   modifier = Modifier
                     .fillMaxWidth(0.56f)
                     .height(34.dp),
-                  contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                  colors = ButtonDefaults.buttonColors(
-                    containerColor = BrewLogWearColors.Panel,
-                    contentColor = BrewLogWearColors.Foreground,
-                  ),
-                  border = BorderStroke(1.dp, BrewLogWearColors.PanelBorder),
-                ) {
-                  Text(
-                    text = "Split",
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                  )
-                }
+                  onClick = onFinish,
+                )
+              }
+            } else {
+              Spacer(modifier = Modifier.height(5.dp))
+              if (state.isRunning) {
+                SplitBrewButton(
+                  modifier = Modifier
+                    .fillMaxWidth(0.56f)
+                    .height(34.dp),
+                  onClick = onSplit,
+                )
               } else {
                 Row(
                   modifier = Modifier.fillMaxWidth(if (compactViewport) 0.68f else 0.76f),
                   horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                  Button(
+                  SplitBrewButton(
+                    modifier = Modifier
+                      .weight(1f)
+                      .height(34.dp),
                     onClick = onSplit,
+                  )
+                  FinishBrewButton(
                     modifier = Modifier
                       .weight(1f)
                       .height(34.dp),
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                    colors = ButtonDefaults.buttonColors(
-                      containerColor = BrewLogWearColors.Panel,
-                      contentColor = BrewLogWearColors.Foreground,
-                    ),
-                    border = BorderStroke(1.dp, BrewLogWearColors.PanelBorder),
-                  ) {
-                    Text(
-                      text = "Split",
-                      modifier = Modifier.fillMaxWidth(),
-                      textAlign = TextAlign.Center,
-                      fontWeight = FontWeight.SemiBold,
-                      fontSize = 12.sp,
-                      maxLines = 1,
-                    )
-                  }
-                  Button(
                     onClick = onFinish,
-                    modifier = Modifier
-                      .weight(1f)
-                      .height(34.dp),
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                    colors = ButtonDefaults.buttonColors(
-                      containerColor = BrewLogWearColors.SuccessSurface,
-                      contentColor = BrewLogWearColors.StatusSuccess,
-                    ),
-                    border = BorderStroke(1.dp, BrewLogWearColors.StatusSuccess),
-                  ) {
-                    Text(
-                      text = "Finish",
-                      modifier = Modifier.fillMaxWidth(),
-                      textAlign = TextAlign.Center,
-                      fontWeight = FontWeight.Bold,
-                      fontSize = 12.sp,
-                      maxLines = 1,
-                    )
-                  }
+                  )
                 }
               }
             }
@@ -453,6 +401,58 @@ fun ActiveBrewScreen(
         }
       }
     }
+  }
+}
+
+@Composable
+private fun SplitBrewButton(
+  modifier: Modifier,
+  onClick: () -> Unit,
+) {
+  Button(
+    onClick = onClick,
+    modifier = modifier,
+    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+    colors = ButtonDefaults.buttonColors(
+      containerColor = BrewLogWearColors.Panel,
+      contentColor = BrewLogWearColors.Foreground,
+    ),
+    border = BorderStroke(1.dp, BrewLogWearColors.PanelBorder),
+  ) {
+    Text(
+      text = "Split",
+      modifier = Modifier.fillMaxWidth(),
+      textAlign = TextAlign.Center,
+      fontWeight = FontWeight.SemiBold,
+      fontSize = 12.sp,
+      maxLines = 1,
+    )
+  }
+}
+
+@Composable
+private fun FinishBrewButton(
+  modifier: Modifier,
+  onClick: () -> Unit,
+) {
+  Button(
+    onClick = onClick,
+    modifier = modifier,
+    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+    colors = ButtonDefaults.buttonColors(
+      containerColor = BrewLogWearColors.SuccessSurface,
+      contentColor = BrewLogWearColors.StatusSuccess,
+    ),
+    border = BorderStroke(1.dp, BrewLogWearColors.StatusSuccess),
+  ) {
+    Text(
+      text = "Finish",
+      modifier = Modifier.fillMaxWidth(),
+      textAlign = TextAlign.Center,
+      fontWeight = FontWeight.Bold,
+      fontSize = 12.sp,
+      maxLines = 1,
+    )
   }
 }
 

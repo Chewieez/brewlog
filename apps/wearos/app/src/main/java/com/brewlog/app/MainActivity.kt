@@ -137,7 +137,7 @@ class MainActivity : ComponentActivity() {
       }
 
       BrewLogWearTheme {
-        AppScaffold {
+        AppScaffold(timeText = {}) {
           SwipeDismissableNavHost(
             navController = navController,
             startDestination = ROUTE_HOME,
