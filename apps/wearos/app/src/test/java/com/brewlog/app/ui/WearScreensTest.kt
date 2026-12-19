@@ -1,0 +1,483 @@
+package com.brewlog.app.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performRotaryScrollInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.wear.compose.foundation.hierarchicalFocusGroup
+import com.brewlog.app.model.WatchBrewMode
+import com.brewlog.app.model.WatchRecipe
+import com.brewlog.app.model.WatchSplit
+import com.brewlog.app.model.WatchStage
+import com.brewlog.app.model.WatchTempUnit
+import com.brewlog.app.model.WatchWeightUnit
+import com.brewlog.app.theme.BrewLogWearTheme
+import com.brewlog.app.timer.BrewTimerUiState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w227dp-h227dp-round")
+class WearScreensTest {
+  @get:Rule
+  val composeTestRule = createComposeRule()
+
+  private val customRecipe = WatchRecipe(
+    id = "custom-1",
+    name = "Morning V60",
+    brewMethod = "v60",
+    coffeeDoseGrams = 18.0,
+    waterAmountGrams = 300.0,
+    ratio = 16.67,
+    grindSize = "Medium-Fine",
+    waterTempCelsius = 96.0,
+    totalTimeSeconds = 180,
+    isPreset = false,
+    isFavorite = true,
+    stages = listOf(
+      WatchStage("s1", "Bloom", 0, 45, 50.0, "Pour 50g", "bloom"),
+      WatchStage("s2", "Main Pour", 45, 75, 300.0, "Pour to 300g", "pour"),
+    ),
+  )
+
+  private val presetRecipe = WatchRecipe(
+    id = "preset-v60-hoffmann",
+    name = "Ultimate V60",
+    brewMethod = "v60",
+    coffeeDoseGrams = 30.0,
+    waterAmountGrams = 500.0,
+    ratio = 16.67,
+    grindSize = "Medium-Fine",
+    waterTempCelsius = 98.0,
+    totalTimeSeconds = 210,
+    isPreset = true,
+    stages = listOf(
+      WatchStage("s1", "Bloom", 0, 45, 60.0, "Pour 60g", "bloom"),
+    ),
+  )
+
+  @Test
+  @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
+  fun homeScreenRendersFreeBrewSavedRecipesAndPresetsOnSmallRoundViewport() {
+    var freeBrewClicks = 0
+    var selectedRecipeId: String? = null
+
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        HomeScreen(
+          customRecipes = listOf(customRecipe),
+          presetRecipes = listOf(presetRecipe),
+          weightUnit = WatchWeightUnit.METRIC,
+          activeSession = null,
+          onOpenActiveBrew = {},
+          onStartFreeBrew = { freeBrewClicks++ },
+          onSelectRecipe = { selectedRecipeId = it.id },
+        )
+      }
+    }
+
+    val buttonRole = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+    composeTestRule.onNode(buttonRole and hasText("Free Brew"))
+      .assertIsDisplayed()
+      .performClick()
+    assertEquals(1, freeBrewClicks)
+
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Saved Recipes"))
+    composeTestRule.onNodeWithText("Saved Recipes").assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Morning V60"))
+    composeTestRule.onNode(buttonRole and hasText("Morning V60"))
+      .assertIsDisplayed()
+      .performClick()
+    assertEquals(customRecipe.id, selectedRecipeId)
+
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Presets"))
+    composeTestRule.onNodeWithText("Presets").assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Ultimate V60"))
+    composeTestRule.onNodeWithText("Ultimate V60").assertIsDisplayed()
+  }
+
+  @Test
+  fun preBrewScreenDisplaysStartBrewAndDoseWaterAboveFoldAndStagesBelowFold() {
+    var started = false
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        PreBrewScreen(
+          recipe = customRecipe,
+          weightUnit = WatchWeightUnit.METRIC,
+          temperatureUnit = WatchTempUnit.CELSIUS,
+          onStartBrew = { started = true },
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("Morning V60").assertIsDisplayed()
+    composeTestRule.onNodeWithText("18g -> 300g").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Start Brew").assertIsDisplayed().performClick()
+    assertTrue(started)
+
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Bloom"))
+    composeTestRule.onNodeWithText("Bloom").assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Main Pour"))
+    composeTestRule.onNodeWithText("Main Pour").assertIsDisplayed()
+  }
+
+  @Test
+  @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
+  fun activeBrewScreenRendersRecipeModeAndSwitchesToAmbientModeCleanly() {
+    var isAmbient by mutableStateOf(false)
+    val recipeState = BrewTimerUiState(
+      sessionId = "sess-1",
+      isPhoneLinkedSession = false,
+      mode = WatchBrewMode.RECIPE,
+      recipe = customRecipe,
+      isRunning = true,
+      isFinished = false,
+      elapsedMs = 45_000L,
+      elapsedSeconds = 45,
+      remainingSeconds = 135,
+      currentStageIndex = 1,
+      currentStage = customRecipe.stages[1],
+      nextStage = null,
+      stageProgress = 0.0f,
+      totalProgress = 0.25f,
+      splits = emptyList(),
+      weightUnit = WatchWeightUnit.METRIC,
+      temperatureUnit = WatchTempUnit.CELSIUS,
+    )
+
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        ActiveBrewScreen(
+          state = recipeState,
+          hapticsEnabled = true,
+          isAmbient = isAmbient,
+          onPauseResume = {},
+          onReset = {},
+          onSplit = {},
+          onFinish = {},
+          onToggleHaptics = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("00:45").assertIsDisplayed()
+    composeTestRule.onNodeWithText("-> 300g").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Pause").assertIsDisplayed()
+
+    composeTestRule.runOnUiThread {
+      isAmbient = true
+    }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag("active_brew_ambient_root").assertIsDisplayed()
+    composeTestRule.onNodeWithText("00:45").assertIsDisplayed()
+    composeTestRule.onNodeWithText("-> 300g").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Pause").assertDoesNotExist()
+  }
+
+  @Test
+  fun activeBrewScreenRecipeModeHidesFinishUntilPausedThenCompletes() {
+    var isRunning by mutableStateOf(true)
+    var finished = false
+    val baseRecipeState = BrewTimerUiState(
+      sessionId = "recipe-finish-1",
+      isPhoneLinkedSession = false,
+      mode = WatchBrewMode.RECIPE,
+      recipe = customRecipe,
+      isRunning = true,
+      isFinished = false,
+      elapsedMs = 45_000L,
+      elapsedSeconds = 45,
+      remainingSeconds = 135,
+      currentStageIndex = 1,
+      currentStage = customRecipe.stages[1],
+      nextStage = null,
+      stageProgress = 0.0f,
+      totalProgress = 0.25f,
+      splits = emptyList(),
+      weightUnit = WatchWeightUnit.METRIC,
+      temperatureUnit = WatchTempUnit.CELSIUS,
+    )
+
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        ActiveBrewScreen(
+          state = baseRecipeState.copy(isRunning = isRunning),
+          hapticsEnabled = true,
+          isAmbient = false,
+          onPauseResume = { isRunning = !isRunning },
+          onReset = {},
+          onSplit = {},
+          onFinish = { finished = true },
+          onToggleHaptics = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("00:45").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Finish").assertDoesNotExist()
+    composeTestRule.onNodeWithText("Pause").assertIsDisplayed().performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithText("Resume").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Finish").assertIsDisplayed().performClick()
+    assertTrue(finished)
+  }
+
+  @Test
+  fun activeBrewScreenFreeBrewModeRendersSplitAndHidesFinishUntilPaused() {
+    var splitCount = 0
+    var finished = false
+    var isRunning by mutableStateOf(true)
+    val baseFreeState = BrewTimerUiState(
+      sessionId = "free-1",
+      isPhoneLinkedSession = false,
+      mode = WatchBrewMode.FREE_BREW,
+      recipe = customRecipe.copy(id = "free", name = "Free Brew", totalTimeSeconds = 0, stages = emptyList()),
+      isRunning = true,
+      isFinished = false,
+      elapsedMs = 64_000L,
+      elapsedSeconds = 64,
+      remainingSeconds = 0,
+      currentStageIndex = 0,
+      currentStage = null,
+      nextStage = null,
+      stageProgress = 0f,
+      totalProgress = 0f,
+      splits = listOf(WatchSplit("sp1", 30, 30, "Split 1", "custom")),
+      weightUnit = WatchWeightUnit.METRIC,
+      temperatureUnit = WatchTempUnit.CELSIUS,
+    )
+
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        ActiveBrewScreen(
+          state = baseFreeState.copy(isRunning = isRunning),
+          hapticsEnabled = true,
+          isAmbient = false,
+          onPauseResume = { isRunning = !isRunning },
+          onReset = {},
+          onSplit = { splitCount++ },
+          onFinish = { finished = true },
+          onToggleHaptics = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("01:04").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Pause").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Finish").assertDoesNotExist()
+    composeTestRule.onNodeWithText("Split").assertIsDisplayed().performClick()
+    assertEquals(1, splitCount)
+
+    composeTestRule.onNodeWithText("Pause").performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithText("Resume").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Split").assertDoesNotExist()
+    composeTestRule.onNodeWithText("Finish").assertIsDisplayed()
+
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Reset"))
+    composeTestRule.onNodeWithText("Reset").assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Haptics"))
+    composeTestRule.onNodeWithText("Haptics").assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("#1"))
+    composeTestRule.onNodeWithText("#1").assertIsDisplayed()
+
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Finish"))
+    composeTestRule.onNodeWithText("Finish").assertIsDisplayed().performClick()
+    assertTrue(finished)
+  }
+
+  @Test
+  @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
+  fun activeBrewScreenPausedRecipeAndFreeBrewFitFinishAndHideItAtZero() {
+    var mode by mutableStateOf(WatchBrewMode.RECIPE)
+    var elapsedMs by mutableStateOf(45_000L)
+    var elapsedSeconds by mutableStateOf(45)
+
+    val pausedRecipe = BrewTimerUiState(
+      sessionId = "small-round-paused",
+      isPhoneLinkedSession = false,
+      mode = WatchBrewMode.RECIPE,
+      recipe = customRecipe,
+      isRunning = false,
+      isFinished = false,
+      elapsedMs = 45_000L,
+      elapsedSeconds = 45,
+      remainingSeconds = 135,
+      currentStageIndex = 1,
+      currentStage = customRecipe.stages[1],
+      nextStage = null,
+      stageProgress = 0.0f,
+      totalProgress = 0.25f,
+      splits = emptyList(),
+      weightUnit = WatchWeightUnit.METRIC,
+      temperatureUnit = WatchTempUnit.CELSIUS,
+    )
+
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        ActiveBrewScreen(
+          state = pausedRecipe.copy(
+            mode = mode,
+            elapsedMs = elapsedMs,
+            elapsedSeconds = elapsedSeconds,
+            recipe = if (mode == WatchBrewMode.FREE_BREW) {
+              customRecipe.copy(id = "free", name = "Free Brew", totalTimeSeconds = 0, stages = emptyList())
+            } else {
+              customRecipe
+            },
+          ),
+          hapticsEnabled = true,
+          isAmbient = false,
+          onPauseResume = {},
+          onReset = {},
+          onSplit = {},
+          onFinish = {},
+          onToggleHaptics = {},
+        )
+      }
+    }
+
+    // Paused Recipe at 192dp
+    composeTestRule.onNodeWithText("Resume").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Finish").assertIsDisplayed()
+
+    // Paused Free Brew at 192dp
+    composeTestRule.runOnUiThread { mode = WatchBrewMode.FREE_BREW }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("Resume").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Finish").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Split").assertDoesNotExist()
+
+    // Reset state (00:00) in Free Brew shows Start and hides Finish
+    composeTestRule.runOnUiThread {
+      elapsedMs = 0L
+      elapsedSeconds = 0
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("Start").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Finish").assertDoesNotExist()
+
+    // Reset state (00:00) in Recipe mode shows Start and hides Finish
+    composeTestRule.runOnUiThread { mode = WatchBrewMode.RECIPE }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("Start").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Finish").assertDoesNotExist()
+  }
+
+  @OptIn(ExperimentalTestApi::class)
+  @Test
+  @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
+  fun brewCompleteScreenDoneClearsWatchLocallyAndScrollsWithRotaryInput() {
+    var doneCalls = 0
+    var brewAgainCalls = 0
+
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        Box(modifier = Modifier.hierarchicalFocusGroup(active = true)) {
+          BrewCompleteScreen(
+            recipeName = "Morning V60",
+            elapsedSeconds = 180,
+            mode = WatchBrewMode.RECIPE,
+            splitCount = 0,
+            onDone = { doneCalls++ },
+            onBrewAgain = { brewAgainCalls++ },
+          )
+        }
+      }
+    }
+
+    composeTestRule.onNodeWithText("Brew Complete").assertIsDisplayed()
+    composeTestRule.onNodeWithText("03:00").assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performRotaryScrollInput {
+      rotateToScrollVertically(120f)
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("Brew Again").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Done").performScrollTo().performClick()
+
+    assertEquals(1, doneCalls)
+    assertEquals(0, brewAgainCalls)
+  }
+
+  @Test
+  fun computeDialSweepAnglesInterpolatesSubSecondProgressSmoothlyAcrossModes() {
+    val freeStateRunning = BrewTimerUiState(
+      sessionId = "free-smooth",
+      isPhoneLinkedSession = false,
+      mode = WatchBrewMode.FREE_BREW,
+      recipe = customRecipe.copy(id = "free", name = "Free Brew", totalTimeSeconds = 0, stages = emptyList()),
+      isRunning = true,
+      isFinished = false,
+      elapsedMs = 0L,
+      elapsedSeconds = 0,
+      remainingSeconds = 0,
+      currentStageIndex = 0,
+      currentStage = null,
+      nextStage = null,
+      stageProgress = 0f,
+      totalProgress = 0f,
+      splits = emptyList(),
+      weightUnit = WatchWeightUnit.METRIC,
+      temperatureUnit = WatchTempUnit.CELSIUS,
+    )
+
+    assertEquals(0f, computeDialSweepAngles(freeStateRunning, 0L).primarySweepDegrees, 0.01f)
+    assertEquals(3f, computeDialSweepAngles(freeStateRunning, 500L).primarySweepDegrees, 0.01f)
+    assertEquals(93f, computeDialSweepAngles(freeStateRunning, 15_500L).primarySweepDegrees, 0.01f)
+    assertEquals(357f, computeDialSweepAngles(freeStateRunning, 59_500L).primarySweepDegrees, 0.01f)
+    assertEquals(0f, computeDialSweepAngles(freeStateRunning, 60_000L).primarySweepDegrees, 0.01f)
+    assertEquals(360f, computeDialSweepAngles(freeStateRunning.copy(isRunning = false), 60_000L).primarySweepDegrees, 0.01f)
+    assertEquals(91.5f, computeDialSweepAngles(freeStateRunning, 75_250L).primarySweepDegrees, 0.01f)
+
+    val recipeState = BrewTimerUiState(
+      sessionId = "recipe-smooth",
+      isPhoneLinkedSession = false,
+      mode = WatchBrewMode.RECIPE,
+      recipe = customRecipe, // Bloom: 0..45s, Main Pour: 45..120s, total: 180s
+      isRunning = true,
+      isFinished = false,
+      elapsedMs = 0L,
+      elapsedSeconds = 0,
+      remainingSeconds = 180,
+      currentStageIndex = 0,
+      currentStage = customRecipe.stages[0],
+      nextStage = customRecipe.stages[1],
+      stageProgress = 0f,
+      totalProgress = 0f,
+      splits = emptyList(),
+      weightUnit = WatchWeightUnit.METRIC,
+      temperatureUnit = WatchTempUnit.CELSIUS,
+    )
+
+    val midBloom = computeDialSweepAngles(recipeState, 22_500L)
+    assertEquals(180f, midBloom.primarySweepDegrees, 0.01f)
+    assertEquals(0.125f, midBloom.totalProgress ?: 0f, 0.001f)
+
+    val intoSecondStage = computeDialSweepAngles(recipeState, 45_750L)
+    assertEquals(3.6f, intoSecondStage.primarySweepDegrees, 0.01f)
+    assertEquals(45.75f / 180f, intoSecondStage.totalProgress ?: 0f, 0.001f)
+  }
+}

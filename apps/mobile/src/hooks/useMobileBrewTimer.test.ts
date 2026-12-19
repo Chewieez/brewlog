@@ -295,5 +295,74 @@ describe('useMobileBrewTimer', () => {
     });
     expect(result.current.splits).toEqual([]);
   });
+
+  it('applies remote state silently without tap haptics or replaying past stage chimes', () => {
+    const { result } = renderHook(() => useMobileBrewTimer(recipe, 'recipe'));
+
+    const remoteSplits = [
+      { id: 'sp-1', second: 45, intervalSeconds: 45, label: 'Bloom', tag: 'bloom' as const },
+    ];
+
+    act(() => {
+      result.current.applyRemoteState({
+        elapsedMs: 50000,
+        isRunning: true,
+        isFinished: false,
+        splits: remoteSplits,
+      });
+    });
+
+    expect(result.current.elapsedSeconds).toBe(50);
+    expect(result.current.isRunning).toBe(true);
+    expect(result.current.isFinished).toBe(false);
+    expect(result.current.currentStageIndex).toBe(1);
+    expect(result.current.splits).toEqual(remoteSplits);
+    expect(mobileFeedback.triggerHapticTap).not.toHaveBeenCalled();
+    expect(mobileFeedback.triggerHapticStageTransition).not.toHaveBeenCalled();
+    expect(mobileFeedback.playChime).not.toHaveBeenCalled();
+
+    // Advance 25s to reach stage 2 (startSecond = 75); should trigger stage 2 chime once
+    act(() => {
+      vi.advanceTimersByTime(25000);
+    });
+    expect(result.current.elapsedSeconds).toBe(75);
+    expect(result.current.currentStageIndex).toBe(2);
+    expect(mobileFeedback.triggerHapticStageTransition).toHaveBeenCalledTimes(1);
+    expect(mobileFeedback.playChime).toHaveBeenCalledTimes(1);
+  });
+
+  it('rounds fractional performance.now() deltas to integer elapsedMs and returns updated splits from removeSplit', () => {
+    let nowValue = 1000.2;
+    const perfSpy = vi.spyOn(performance, 'now').mockImplementation(() => nowValue);
+    try {
+      const { result } = renderHook(() => useMobileBrewTimer(recipe, 'free_brew'));
+
+      act(() => {
+        result.current.start();
+      });
+
+      nowValue = 2234.789; // delta 1234.589ms -> rounds to 1235ms
+      expect(Number.isInteger(result.current.getElapsedMs())).toBe(true);
+      expect(result.current.getElapsedMs()).toBe(1235);
+
+      act(() => {
+        result.current.pause();
+      });
+      expect(Number.isInteger(result.current.getElapsedMs())).toBe(true);
+
+      let firstSplitId = '';
+      act(() => {
+        const added = result.current.recordSplit('Bloom', 'bloom');
+        firstSplitId = added[0].id;
+      });
+      act(() => {
+        const remaining = result.current.removeSplit(firstSplitId);
+        expect(remaining).toEqual([]);
+      });
+      expect(result.current.splits).toEqual([]);
+    } finally {
+      perfSpy.mockRestore();
+    }
+  });
 });
 

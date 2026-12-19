@@ -7,4 +7,5 @@ export * from "./conversions";
 export * from "./telemetry";
 export * from "./recipeSearch";
 export * from "./reviewsUtils";
+export * from "./watchContract";
 

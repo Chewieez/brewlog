@@ -1,0 +1,761 @@
+package com.brewlog.app.ui
+
+import android.os.SystemClock
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.itemsIndexed
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.ListSubHeader
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.SwitchButton
+import androidx.wear.compose.material3.SwitchButtonDefaults
+import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
+import com.brewlog.app.model.WatchBrewMode
+import com.brewlog.app.model.WatchStage
+import com.brewlog.app.model.formatTimerClock
+import com.brewlog.app.model.formatWatchWeight
+import com.brewlog.app.theme.BrewLogWearColors
+import com.brewlog.app.timer.BrewTimerUiState
+import kotlinx.coroutines.isActive
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+
+@Composable
+fun ActiveBrewScreen(
+  state: BrewTimerUiState,
+  hapticsEnabled: Boolean,
+  isAmbient: Boolean,
+  onPauseResume: () -> Unit,
+  onReset: () -> Unit,
+  onSplit: () -> Unit,
+  onFinish: () -> Unit,
+  onToggleHaptics: (Boolean) -> Unit,
+) {
+  val displaySeconds = state.elapsedSeconds
+
+  if (isAmbient) {
+    AmbientActiveBrewFace(
+      state = state,
+      displaySeconds = displaySeconds,
+    )
+    return
+  }
+
+  val listState = rememberTransformingLazyColumnState()
+  val transformationSpec = rememberTransformationSpec()
+
+  ScreenScaffold(
+    scrollState = listState,
+    timeText = {},
+    modifier = Modifier
+      .fillMaxSize()
+      .background(BrewLogWearColors.Canvas),
+  ) {
+    BoxWithConstraints(
+      modifier = Modifier
+        .fillMaxSize()
+        .background(BrewLogWearColors.Canvas),
+    ) {
+      val viewportHeight = maxHeight
+      val compactViewport = viewportHeight < 210.dp
+      val clockFontSize = if (compactViewport) 30.sp else 38.sp
+
+      TransformingLazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(0.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        item(key = "active_dial_hero") {
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(viewportHeight)
+              .shrinkOnTopExit(this, pivotY = 0.82f),
+            contentAlignment = Alignment.Center,
+          ) {
+          WatchInstrumentBezelCanvas(state = state)
+
+          Column(
+            modifier = Modifier
+              .fillMaxSize()
+              .padding(
+                start = 20.dp,
+                end = 20.dp,
+                top = if (compactViewport) 6.dp else 14.dp,
+                bottom = if (compactViewport) 6.dp else 16.dp,
+              ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+          ) {
+            val stageCaption = if (state.mode == WatchBrewMode.RECIPE) {
+              val totalStages = maxOf(1, state.recipe.stages.size)
+              val stageName = state.currentStage?.name ?: state.recipe.name
+              "${state.currentStageIndex + 1}/$totalStages • $stageName"
+            } else {
+              "FREE BREW"
+            }
+
+            val dialFontPaddingStyle = TextStyle(
+              platformStyle = PlatformTextStyle(includeFontPadding = false),
+            )
+
+            Text(
+              text = stageCaption,
+              color = if (state.mode == WatchBrewMode.FREE_BREW) {
+                BrewLogWearColors.Accent
+              } else {
+                BrewLogWearColors.ForegroundSecondary
+              },
+              style = dialFontPaddingStyle.copy(
+                fontSize = 12.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = if (state.mode == WatchBrewMode.FREE_BREW) 1.4.sp else 0.sp,
+              ),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              textAlign = TextAlign.Center,
+            )
+
+            Text(
+              text = formatTimerClock(displaySeconds),
+              color = BrewLogWearColors.Foreground,
+              style = BrewLogWearColors.TimerNumeralStyle.copy(
+                fontSize = clockFontSize,
+                lineHeight = if (compactViewport) 32.sp else 40.sp,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+              ),
+              maxLines = 1,
+            )
+
+            val targetWaterText = if (state.mode == WatchBrewMode.RECIPE) {
+              val targetGrams = state.currentStage?.targetWaterWeightGrams ?: state.recipe.waterAmountGrams
+              "-> ${formatWatchWeight(targetGrams, state.weightUnit)}"
+            } else if (state.splits.isNotEmpty()) {
+              val lastSplit = state.splits.last()
+              val splitWord = if (state.splits.size == 1) "split" else "splits"
+              "${state.splits.size} $splitWord • +${formatTimerClock(lastSplit.intervalSeconds)}"
+            } else {
+              "0 splits"
+            }
+
+            Text(
+              text = targetWaterText,
+              color = if (state.mode == WatchBrewMode.RECIPE) {
+                BrewLogWearColors.Accent
+              } else {
+                BrewLogWearColors.ForegroundSecondary
+              },
+              style = BrewLogWearColors.TimerNumeralStyle.copy(
+                fontSize = when {
+                  state.mode != WatchBrewMode.RECIPE -> 12.sp
+                  compactViewport -> 14.sp
+                  else -> 16.sp
+                },
+                lineHeight = when {
+                  state.mode != WatchBrewMode.RECIPE -> 15.sp
+                  compactViewport -> 16.sp
+                  else -> 19.sp
+                },
+                fontWeight = if (state.mode == WatchBrewMode.RECIPE) FontWeight.Bold else FontWeight.Medium,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+              ),
+              maxLines = 1,
+            )
+
+            if (state.mode == WatchBrewMode.RECIPE && (!compactViewport || state.isRunning || state.elapsedMs == 0L)) {
+              val nextText = state.nextStage?.let { "Next: ${it.name}" }
+                ?: state.currentStage?.instruction
+                ?: ""
+              if (nextText.isNotEmpty()) {
+                Text(
+                  text = nextText,
+                  color = BrewLogWearColors.ForegroundMuted,
+                  style = dialFontPaddingStyle.copy(
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp,
+                  ),
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                  textAlign = TextAlign.Center,
+                )
+              }
+            }
+
+            Spacer(modifier = Modifier.height(if (compactViewport) 2.dp else 4.dp))
+
+            val primaryActionLabel = when {
+              state.isRunning -> "Pause"
+              state.elapsedMs > 0L -> "Resume"
+              else -> "Start"
+            }
+
+            Button(
+              onClick = onPauseResume,
+              modifier = Modifier
+                .fillMaxWidth(0.66f)
+                .height(if (compactViewport) 34.dp else 38.dp),
+              contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+              colors = ButtonDefaults.buttonColors(
+                containerColor = BrewLogWearColors.Accent,
+                contentColor = BrewLogWearColors.Canvas,
+              ),
+            ) {
+              Text(
+                text = primaryActionLabel,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+
+            val secondaryWidthFraction = if (compactViewport) 0.56f else 0.52f
+            when {
+              state.mode == WatchBrewMode.FREE_BREW && state.isRunning -> {
+                Spacer(modifier = Modifier.height(4.dp))
+                SplitBrewButton(
+                  modifier = Modifier
+                    .fillMaxWidth(secondaryWidthFraction)
+                    .height(36.dp),
+                  onClick = onSplit,
+                )
+              }
+              !state.isRunning && state.elapsedMs > 0L -> {
+                Spacer(modifier = Modifier.height(4.dp))
+                FinishBrewButton(
+                  modifier = Modifier
+                    .fillMaxWidth(secondaryWidthFraction)
+                    .height(36.dp),
+                  onClick = onFinish,
+                )
+              }
+            }
+          }
+        }
+        }
+
+        item(key = "action_reset") {
+          Button(
+            onClick = onReset,
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 14.dp)
+              .transformedHeight(this, transformationSpec),
+            colors = ButtonDefaults.buttonColors(
+              containerColor = BrewLogWearColors.Panel,
+              contentColor = BrewLogWearColors.Foreground,
+            ),
+            border = BorderStroke(1.dp, BrewLogWearColors.PanelBorder),
+            transformation = SurfaceTransformation(transformationSpec),
+          ) {
+            Text(
+              text = "Reset",
+              modifier = Modifier.fillMaxWidth(),
+              textAlign = TextAlign.Center,
+              fontWeight = FontWeight.SemiBold,
+              fontSize = 14.sp,
+            )
+          }
+        }
+
+        item(key = "toggle_haptics") {
+          SwitchButton(
+            checked = hapticsEnabled,
+            onCheckedChange = onToggleHaptics,
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 14.dp)
+              .transformedHeight(this, transformationSpec),
+            transformation = SurfaceTransformation(transformationSpec),
+            colors = SwitchButtonDefaults.switchButtonColors(
+              checkedContainerColor = BrewLogWearColors.Panel,
+              checkedContentColor = BrewLogWearColors.Foreground,
+              checkedSecondaryContentColor = BrewLogWearColors.Accent,
+              checkedTrackColor = BrewLogWearColors.Accent,
+              checkedThumbColor = BrewLogWearColors.Foreground,
+              checkedThumbIconColor = BrewLogWearColors.Accent,
+              uncheckedContainerColor = BrewLogWearColors.Panel,
+              uncheckedContentColor = BrewLogWearColors.ForegroundSecondary,
+              uncheckedSecondaryContentColor = BrewLogWearColors.ForegroundMuted,
+              uncheckedTrackColor = BrewLogWearColors.PanelBorder,
+              uncheckedThumbColor = BrewLogWearColors.ForegroundSecondary,
+            ),
+            secondaryLabel = {
+              Text(
+                text = if (hapticsEnabled) "On" else "Off",
+                fontSize = 11.sp,
+              )
+            },
+          ) {
+            Text(
+              text = "Haptics",
+              fontSize = 14.sp,
+              fontWeight = FontWeight.SemiBold,
+            )
+          }
+        }
+
+        if (state.mode == WatchBrewMode.FREE_BREW && state.splits.isNotEmpty()) {
+          item(key = "splits_header") {
+            ListSubHeader(
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .transformedHeight(this, transformationSpec),
+              contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 2.dp),
+              transformation = SurfaceTransformation(transformationSpec),
+            ) {
+              Text(
+                text = "Splits",
+                color = BrewLogWearColors.Accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.8.sp,
+              )
+            }
+          }
+          itemsIndexed(state.splits, key = { _, split -> split.id }) { index, split ->
+            TransformingSurfaceBox(
+              transformation = SurfaceTransformation(transformationSpec),
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .transformedHeight(this, transformationSpec),
+              shape = RoundedCornerShape(12.dp),
+              contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+              ) {
+                Text(
+                  text = "#${index + 1}",
+                  color = BrewLogWearColors.ForegroundSecondary,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.Medium,
+                )
+                Text(
+                  text = formatTimerClock(split.second),
+                  color = BrewLogWearColors.Foreground,
+                  style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 12.sp),
+                )
+                Text(
+                  text = "+${formatTimerClock(split.intervalSeconds)}",
+                  color = BrewLogWearColors.Accent,
+                  style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 12.sp),
+                )
+              }
+            }
+          }
+        }
+
+        item(key = "bottom_spacer") {
+          Spacer(modifier = Modifier.height(viewportHeight * 0.36f))
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun SplitBrewButton(
+  modifier: Modifier,
+  onClick: () -> Unit,
+) {
+  Button(
+    onClick = onClick,
+    modifier = modifier,
+    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+    colors = ButtonDefaults.buttonColors(
+      containerColor = BrewLogWearColors.Panel,
+      contentColor = BrewLogWearColors.Foreground,
+    ),
+    border = BorderStroke(1.dp, BrewLogWearColors.PanelBorder),
+  ) {
+    Text(
+      text = "Split",
+      modifier = Modifier.fillMaxWidth(),
+      textAlign = TextAlign.Center,
+      fontWeight = FontWeight.SemiBold,
+      fontSize = 12.sp,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
+}
+
+@Composable
+private fun FinishBrewButton(
+  modifier: Modifier,
+  onClick: () -> Unit,
+) {
+  Button(
+    onClick = onClick,
+    modifier = modifier,
+    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+    colors = ButtonDefaults.buttonColors(
+      containerColor = BrewLogWearColors.SuccessSurface,
+      contentColor = BrewLogWearColors.StatusSuccess,
+    ),
+    border = BorderStroke(1.dp, BrewLogWearColors.StatusSuccess),
+  ) {
+    Text(
+      text = "Finish",
+      modifier = Modifier.fillMaxWidth(),
+      textAlign = TextAlign.Center,
+      fontWeight = FontWeight.Bold,
+      fontSize = 12.sp,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
+}
+
+private data class CachedBezelTick(
+  val start: Offset,
+  val end: Offset,
+  val color: Color,
+  val strokeWidth: Float,
+)
+
+@Composable
+private fun WatchInstrumentBezelCanvas(
+  state: BrewTimerUiState,
+) {
+  val clockAnchor = remember(state.sessionId) {
+    TimerSmoothAnchor(
+      anchorElapsedMs = state.elapsedMs,
+      anchorRealtimeMs = SystemClock.elapsedRealtime(),
+    )
+  }
+  val smoothElapsedMsState = remember(state.sessionId) {
+    mutableLongStateOf(state.elapsedMs)
+  }
+
+  LaunchedEffect(state.sessionId, state.isRunning, state.isFinished) {
+    val now = SystemClock.elapsedRealtime()
+    clockAnchor.anchorElapsedMs = state.elapsedMs
+    clockAnchor.anchorRealtimeMs = now
+    smoothElapsedMsState.longValue = state.elapsedMs
+
+    if (state.isRunning && !state.isFinished) {
+      while (isActive) {
+        withInfiniteAnimationFrameNanos {
+          smoothElapsedMsState.longValue = clockAnchor.estimateAt(SystemClock.elapsedRealtime())
+        }
+      }
+    }
+  }
+
+  LaunchedEffect(state.sessionId, state.isRunning, state.isFinished, state.elapsedMs) {
+    val now = SystemClock.elapsedRealtime()
+    if (!state.isRunning || state.isFinished) {
+      clockAnchor.anchorElapsedMs = state.elapsedMs
+      clockAnchor.anchorRealtimeMs = now
+      smoothElapsedMsState.longValue = state.elapsedMs
+    } else {
+      val currentEstimate = clockAnchor.estimateAt(now)
+      val driftedOrReset =
+        state.elapsedMs < clockAnchor.anchorElapsedMs ||
+          abs(currentEstimate - state.elapsedMs) > 150L
+      if (driftedOrReset) {
+        clockAnchor.anchorElapsedMs = state.elapsedMs
+        clockAnchor.anchorRealtimeMs = now
+        smoothElapsedMsState.longValue = state.elapsedMs
+      }
+    }
+  }
+
+  Box(
+    modifier = Modifier
+      .fillMaxSize()
+      .padding(4.dp)
+      .drawWithCache {
+        val strokePx = 4.5.dp.toPx()
+        val inset = strokePx / 2f
+        val arcSize = Size(size.width - strokePx, size.height - strokePx)
+        val topLeft = Offset(inset, inset)
+        val arcStrokeStyle = Stroke(width = strokePx, cap = StrokeCap.Round)
+
+        // Precompute static 60-tick watchmaker perimeter when canvas size changes.
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val outerTickRadius = (minOf(size.width, size.height) / 2f) - strokePx - 4.dp.toPx()
+        val minorTickColor = BrewLogWearColors.PanelBorder
+        val majorTickColor = BrewLogWearColors.ForegroundMuted.copy(alpha = 0.55f)
+        val minorStrokePx = 1.dp.toPx()
+        val majorStrokePx = 1.5.dp.toPx()
+        val minorLenPx = 2.5.dp.toPx()
+        val majorLenPx = 5.dp.toPx()
+        val tickLines = List(60) { tick ->
+          val isMajor = tick % 5 == 0
+          val angleRad = Math.toRadians((tick * 6.0) - 90.0)
+          val tickLen = if (isMajor) majorLenPx else minorLenPx
+          val innerRadius = (outerTickRadius - tickLen).coerceAtLeast(1f)
+          CachedBezelTick(
+            start = Offset(
+              center.x + (innerRadius * cos(angleRad)).toFloat(),
+              center.y + (innerRadius * sin(angleRad)).toFloat(),
+            ),
+            end = Offset(
+              center.x + (outerTickRadius * cos(angleRad)).toFloat(),
+              center.y + (outerTickRadius * sin(angleRad)).toFloat(),
+            ),
+            color = if (isMajor) majorTickColor else minorTickColor,
+            strokeWidth = if (isMajor) majorStrokePx else minorStrokePx,
+          )
+        }
+
+        val innerOffset = strokePx + 11.dp.toPx()
+        val innerTopLeft = Offset(innerOffset, innerOffset)
+        val innerSize = Size(
+          (size.width - innerOffset * 2f).coerceAtLeast(1f),
+          (size.height - innerOffset * 2f).coerceAtLeast(1f),
+        )
+        val innerStrokeStyle = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+        val innerArcColor = BrewLogWearColors.ForegroundMuted.copy(alpha = 0.45f)
+
+        onDrawBehind {
+          for (tick in tickLines) {
+            drawLine(
+              color = tick.color,
+              start = tick.start,
+              end = tick.end,
+              strokeWidth = tick.strokeWidth,
+              cap = StrokeCap.Round,
+            )
+          }
+
+          drawArc(
+            color = BrewLogWearColors.Panel,
+            startAngle = -90f,
+            sweepAngle = 360f,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = arcStrokeStyle,
+          )
+
+          val dialAngles = computeDialSweepAngles(state, smoothElapsedMsState.longValue)
+
+          drawArc(
+            color = BrewLogWearColors.Accent,
+            startAngle = -90f,
+            sweepAngle = dialAngles.primarySweepDegrees,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = arcStrokeStyle,
+          )
+
+          val totalProgress = dialAngles.totalProgress
+          if (totalProgress != null) {
+            drawArc(
+              color = innerArcColor,
+              startAngle = -90f,
+              sweepAngle = 360f * totalProgress.coerceIn(0f, 1f),
+              useCenter = false,
+              topLeft = innerTopLeft,
+              size = innerSize,
+              style = innerStrokeStyle,
+            )
+          }
+        }
+      },
+  )
+}
+
+private class TimerSmoothAnchor(
+  var anchorElapsedMs: Long,
+  var anchorRealtimeMs: Long,
+) {
+  fun estimateAt(realtimeMs: Long): Long = anchorElapsedMs + maxOf(0L, realtimeMs - anchorRealtimeMs)
+}
+
+internal data class DialSweepAngles(
+  val primarySweepDegrees: Float,
+  val totalProgress: Float?,
+)
+
+internal fun computeDialSweepAngles(
+  state: BrewTimerUiState,
+  elapsedMs: Long,
+): DialSweepAngles {
+  if (state.mode == WatchBrewMode.RECIPE) {
+    val stages = state.recipe.stages
+    val elapsedSec = (elapsedMs / 1000L).toInt()
+    val stage = resolveStageForElapsedSeconds(stages, elapsedSec) ?: state.currentStage
+
+    val stageProgress = when {
+      state.isFinished -> 1f
+      stage != null && stage.durationSeconds > 0 -> {
+        val stageElapsedSec = (elapsedMs / 1000.0) - stage.startSecond
+        (stageElapsedSec / stage.durationSeconds.toDouble()).toFloat().coerceIn(0f, 1f)
+      }
+      else -> state.stageProgress.coerceIn(0f, 1f)
+    }
+
+    val totalProgress = when {
+      state.isFinished -> 1f
+      state.recipe.totalTimeSeconds > 0 -> {
+        ((elapsedMs / 1000.0) / state.recipe.totalTimeSeconds.toDouble()).toFloat().coerceIn(0f, 1f)
+      }
+      else -> state.totalProgress.coerceIn(0f, 1f)
+    }
+
+    return DialSweepAngles(
+      primarySweepDegrees = 360f * stageProgress,
+      totalProgress = totalProgress,
+    )
+  }
+
+  val clampedMs = maxOf(0L, elapsedMs)
+  val msInMinute = clampedMs % 60_000L
+  val primarySweep = if (!state.isRunning && clampedMs > 0L && msInMinute == 0L) {
+    360f
+  } else {
+    (msInMinute / 60_000f) * 360f
+  }
+  return DialSweepAngles(
+    primarySweepDegrees = primarySweep,
+    totalProgress = null,
+  )
+}
+
+private fun resolveStageForElapsedSeconds(
+  stages: List<WatchStage>,
+  elapsedSeconds: Int,
+): WatchStage? {
+  if (stages.isEmpty()) return null
+  var active = stages[0]
+  for (stage in stages) {
+    if (elapsedSeconds >= stage.startSecond && elapsedSeconds < stage.startSecond + stage.durationSeconds) {
+      return stage
+    }
+    if (elapsedSeconds >= stage.startSecond + stage.durationSeconds) {
+      active = stage
+    }
+  }
+  return active
+}
+
+@Composable
+private fun AmbientActiveBrewFace(
+  state: BrewTimerUiState,
+  displaySeconds: Int,
+) {
+  Box(
+    modifier = Modifier
+      .fillMaxSize()
+      .background(BrewLogWearColors.AmbientCanvas)
+      .testTag("active_brew_ambient_root"),
+    contentAlignment = Alignment.Center,
+  ) {
+    Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+      val strokePx = 2.5.dp.toPx()
+      val inset = strokePx / 2f
+      val arcSize = Size(size.width - strokePx, size.height - strokePx)
+      val sweep = if (state.mode == WatchBrewMode.RECIPE) {
+        360f * state.stageProgress.coerceIn(0f, 1f)
+      } else {
+        val secInMinute = state.elapsedSeconds % 60
+        if (state.elapsedSeconds > 0 && secInMinute == 0) 360f else (secInMinute / 60f) * 360f
+      }
+      drawArc(
+        color = BrewLogWearColors.AmbientAccent,
+        startAngle = -90f,
+        sweepAngle = sweep,
+        useCenter = false,
+        topLeft = Offset(inset, inset),
+        size = arcSize,
+        style = Stroke(width = strokePx, cap = StrokeCap.Round),
+      )
+    }
+
+    Column(
+      modifier = Modifier.padding(horizontal = 18.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.Center,
+    ) {
+      val stageText = if (state.mode == WatchBrewMode.RECIPE) {
+        state.currentStage?.name ?: state.recipe.name
+      } else {
+        "FREE BREW"
+      }
+      Text(
+        text = stageText,
+        color = BrewLogWearColors.ForegroundSecondary,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+      )
+      Spacer(modifier = Modifier.height(4.dp))
+      Text(
+        text = formatTimerClock(displaySeconds),
+        color = BrewLogWearColors.Foreground,
+        style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 40.sp),
+        maxLines = 1,
+      )
+      Spacer(modifier = Modifier.height(4.dp))
+      val targetText = if (state.mode == WatchBrewMode.RECIPE) {
+        val targetGrams = state.currentStage?.targetWaterWeightGrams ?: state.recipe.waterAmountGrams
+        "-> ${formatWatchWeight(targetGrams, state.weightUnit)}"
+      } else {
+        val splitWord = if (state.splits.size == 1) "split" else "splits"
+        "${state.splits.size} $splitWord"
+      }
+      Text(
+        text = targetText,
+        color = BrewLogWearColors.AmbientAccent,
+        style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 14.sp),
+        maxLines = 1,
+      )
+    }
+  }
+}
