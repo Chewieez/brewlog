@@ -274,6 +274,7 @@ class WearScreensTest {
     composeTestRule.waitForIdle()
 
     composeTestRule.onNodeWithText("Resume").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Split").assertDoesNotExist()
     composeTestRule.onNodeWithText("Finish").assertIsDisplayed()
 
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Reset"))
@@ -286,6 +287,84 @@ class WearScreensTest {
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Finish"))
     composeTestRule.onNodeWithText("Finish").assertIsDisplayed().performClick()
     assertTrue(finished)
+  }
+
+  @Test
+  @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
+  fun activeBrewScreenPausedRecipeAndFreeBrewFitFinishAndHideItAtZero() {
+    var mode by mutableStateOf(WatchBrewMode.RECIPE)
+    var elapsedMs by mutableStateOf(45_000L)
+    var elapsedSeconds by mutableStateOf(45)
+
+    val pausedRecipe = BrewTimerUiState(
+      sessionId = "small-round-paused",
+      isPhoneLinkedSession = false,
+      mode = WatchBrewMode.RECIPE,
+      recipe = customRecipe,
+      isRunning = false,
+      isFinished = false,
+      elapsedMs = 45_000L,
+      elapsedSeconds = 45,
+      remainingSeconds = 135,
+      currentStageIndex = 1,
+      currentStage = customRecipe.stages[1],
+      nextStage = null,
+      stageProgress = 0.0f,
+      totalProgress = 0.25f,
+      splits = emptyList(),
+      weightUnit = WatchWeightUnit.METRIC,
+      temperatureUnit = WatchTempUnit.CELSIUS,
+    )
+
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        ActiveBrewScreen(
+          state = pausedRecipe.copy(
+            mode = mode,
+            elapsedMs = elapsedMs,
+            elapsedSeconds = elapsedSeconds,
+            recipe = if (mode == WatchBrewMode.FREE_BREW) {
+              customRecipe.copy(id = "free", name = "Free Brew", totalTimeSeconds = 0, stages = emptyList())
+            } else {
+              customRecipe
+            },
+          ),
+          hapticsEnabled = true,
+          isAmbient = false,
+          onPauseResume = {},
+          onReset = {},
+          onSplit = {},
+          onFinish = {},
+          onToggleHaptics = {},
+        )
+      }
+    }
+
+    // Paused Recipe at 192dp
+    composeTestRule.onNodeWithText("Resume").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Finish").assertIsDisplayed()
+
+    // Paused Free Brew at 192dp
+    composeTestRule.runOnUiThread { mode = WatchBrewMode.FREE_BREW }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("Resume").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Finish").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Split").assertDoesNotExist()
+
+    // Reset state (00:00) in Free Brew shows Start and hides Finish
+    composeTestRule.runOnUiThread {
+      elapsedMs = 0L
+      elapsedSeconds = 0
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("Start").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Finish").assertDoesNotExist()
+
+    // Reset state (00:00) in Recipe mode shows Start and hides Finish
+    composeTestRule.runOnUiThread { mode = WatchBrewMode.RECIPE }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("Start").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Finish").assertDoesNotExist()
   }
 
   @Test

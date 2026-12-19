@@ -29,6 +29,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -140,7 +142,7 @@ fun ActiveBrewScreen(
     ) {
       val viewportHeight = maxHeight
       val compactViewport = viewportHeight < 210.dp
-      val clockFontSize = if (compactViewport) 34.sp else 38.sp
+      val clockFontSize = if (compactViewport) 30.sp else 38.sp
 
       TransformingLazyColumn(
         state = listState,
@@ -167,8 +169,8 @@ fun ActiveBrewScreen(
               .padding(
                 start = 20.dp,
                 end = 20.dp,
-                top = if (compactViewport) 10.dp else 14.dp,
-                bottom = if (compactViewport) 14.dp else 18.dp,
+                top = if (compactViewport) 6.dp else 14.dp,
+                bottom = if (compactViewport) 6.dp else 16.dp,
               ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -181,6 +183,10 @@ fun ActiveBrewScreen(
               "FREE BREW"
             }
 
+            val dialFontPaddingStyle = TextStyle(
+              platformStyle = PlatformTextStyle(includeFontPadding = false),
+            )
+
             Text(
               text = stageCaption,
               color = if (state.mode == WatchBrewMode.FREE_BREW) {
@@ -188,9 +194,12 @@ fun ActiveBrewScreen(
               } else {
                 BrewLogWearColors.ForegroundSecondary
               },
-              fontSize = 12.sp,
-              fontWeight = FontWeight.SemiBold,
-              letterSpacing = if (state.mode == WatchBrewMode.FREE_BREW) 1.4.sp else 0.sp,
+              style = dialFontPaddingStyle.copy(
+                fontSize = 12.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = if (state.mode == WatchBrewMode.FREE_BREW) 1.4.sp else 0.sp,
+              ),
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
               textAlign = TextAlign.Center,
@@ -199,7 +208,11 @@ fun ActiveBrewScreen(
             Text(
               text = formatTimerClock(displaySeconds),
               color = BrewLogWearColors.Foreground,
-              style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = clockFontSize),
+              style = BrewLogWearColors.TimerNumeralStyle.copy(
+                fontSize = clockFontSize,
+                lineHeight = if (compactViewport) 32.sp else 40.sp,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+              ),
               maxLines = 1,
             )
 
@@ -222,13 +235,23 @@ fun ActiveBrewScreen(
                 BrewLogWearColors.ForegroundSecondary
               },
               style = BrewLogWearColors.TimerNumeralStyle.copy(
-                fontSize = if (state.mode == WatchBrewMode.RECIPE) 16.sp else 12.sp,
+                fontSize = when {
+                  state.mode != WatchBrewMode.RECIPE -> 12.sp
+                  compactViewport -> 14.sp
+                  else -> 16.sp
+                },
+                lineHeight = when {
+                  state.mode != WatchBrewMode.RECIPE -> 15.sp
+                  compactViewport -> 16.sp
+                  else -> 19.sp
+                },
                 fontWeight = if (state.mode == WatchBrewMode.RECIPE) FontWeight.Bold else FontWeight.Medium,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
               ),
               maxLines = 1,
             )
 
-            if (state.mode == WatchBrewMode.RECIPE) {
+            if (state.mode == WatchBrewMode.RECIPE && (!compactViewport || state.isRunning || state.elapsedMs == 0L)) {
               val nextText = state.nextStage?.let { "Next: ${it.name}" }
                 ?: state.currentStage?.instruction
                 ?: ""
@@ -236,7 +259,10 @@ fun ActiveBrewScreen(
                 Text(
                   text = nextText,
                   color = BrewLogWearColors.ForegroundMuted,
-                  fontSize = 11.sp,
+                  style = dialFontPaddingStyle.copy(
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp,
+                  ),
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                   textAlign = TextAlign.Center,
@@ -244,13 +270,19 @@ fun ActiveBrewScreen(
               }
             }
 
-            Spacer(modifier = Modifier.height(if (compactViewport) 3.dp else 4.dp))
+            Spacer(modifier = Modifier.height(if (compactViewport) 2.dp else 4.dp))
+
+            val primaryActionLabel = when {
+              state.isRunning -> "Pause"
+              state.elapsedMs > 0L -> "Resume"
+              else -> "Start"
+            }
 
             Button(
               onClick = onPauseResume,
               modifier = Modifier
-                .fillMaxWidth(0.64f)
-                .height(if (compactViewport) 33.dp else 36.dp),
+                .fillMaxWidth(0.66f)
+                .height(if (compactViewport) 34.dp else 38.dp),
               contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
               colors = ButtonDefaults.buttonColors(
                 containerColor = BrewLogWearColors.Accent,
@@ -258,52 +290,35 @@ fun ActiveBrewScreen(
               ),
             ) {
               Text(
-                text = if (state.isRunning) "Pause" else "Resume",
+                text = primaryActionLabel,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
               )
             }
 
-            if (state.mode == WatchBrewMode.RECIPE) {
-              if (!state.isRunning) {
+            val secondaryWidthFraction = if (compactViewport) 0.56f else 0.52f
+            when {
+              state.mode == WatchBrewMode.FREE_BREW && state.isRunning -> {
+                Spacer(modifier = Modifier.height(4.dp))
+                SplitBrewButton(
+                  modifier = Modifier
+                    .fillMaxWidth(secondaryWidthFraction)
+                    .height(36.dp),
+                  onClick = onSplit,
+                )
+              }
+              !state.isRunning && state.elapsedMs > 0L -> {
                 Spacer(modifier = Modifier.height(4.dp))
                 FinishBrewButton(
                   modifier = Modifier
-                    .fillMaxWidth(0.46f)
-                    .height(30.dp),
+                    .fillMaxWidth(secondaryWidthFraction)
+                    .height(36.dp),
                   onClick = onFinish,
                 )
-              }
-            } else {
-              Spacer(modifier = Modifier.height(4.dp))
-              if (state.isRunning) {
-                SplitBrewButton(
-                  modifier = Modifier
-                    .fillMaxWidth(0.46f)
-                    .height(30.dp),
-                  onClick = onSplit,
-                )
-              } else {
-                Row(
-                  modifier = Modifier.fillMaxWidth(0.58f),
-                  horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                  SplitBrewButton(
-                    modifier = Modifier
-                      .weight(1f)
-                      .height(30.dp),
-                    onClick = onSplit,
-                  )
-                  FinishBrewButton(
-                    modifier = Modifier
-                      .weight(1f)
-                      .height(30.dp),
-                    onClick = onFinish,
-                  )
-                }
               }
             }
           }
@@ -441,7 +456,7 @@ private fun SplitBrewButton(
   Button(
     onClick = onClick,
     modifier = modifier,
-    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
     colors = ButtonDefaults.buttonColors(
       containerColor = BrewLogWearColors.Panel,
       contentColor = BrewLogWearColors.Foreground,
@@ -453,8 +468,9 @@ private fun SplitBrewButton(
       modifier = Modifier.fillMaxWidth(),
       textAlign = TextAlign.Center,
       fontWeight = FontWeight.SemiBold,
-      fontSize = 11.sp,
+      fontSize = 12.sp,
       maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
     )
   }
 }
@@ -467,7 +483,7 @@ private fun FinishBrewButton(
   Button(
     onClick = onClick,
     modifier = modifier,
-    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
     colors = ButtonDefaults.buttonColors(
       containerColor = BrewLogWearColors.SuccessSurface,
       contentColor = BrewLogWearColors.StatusSuccess,
@@ -479,8 +495,9 @@ private fun FinishBrewButton(
       modifier = Modifier.fillMaxWidth(),
       textAlign = TextAlign.Center,
       fontWeight = FontWeight.Bold,
-      fontSize = 11.sp,
+      fontSize = 12.sp,
       maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
     )
   }
 }
