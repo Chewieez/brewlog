@@ -144,6 +144,7 @@ fun ActiveBrewScreen(
 
             Text(
               text = stageCaption,
+              modifier = Modifier.padding(horizontal = if (compactViewport) 20.dp else 28.dp),
               color = if (state.mode == WatchBrewMode.FREE_BREW) {
                 BrewLogWearColors.Accent
               } else {
@@ -222,6 +223,7 @@ fun ActiveBrewScreen(
               if (nextText.isNotEmpty()) {
                 Text(
                   text = nextText,
+                  modifier = Modifier.padding(horizontal = if (compactViewport) 6.dp else 8.dp),
                   color = BrewLogWearColors.ForegroundMuted,
                   style = dialFontPaddingStyle.copy(
                     fontSize = 11.sp,
@@ -1021,6 +1023,7 @@ private fun AmbientActiveBrewFace(
       }
       Text(
         text = stageText,
+        modifier = Modifier.padding(horizontal = 16.dp),
         color = BrewLogWearColors.ForegroundSecondary,
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
