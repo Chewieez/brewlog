@@ -64,22 +64,27 @@ private val BrewLogWearTypography = Typography().let { base ->
     numeralExtraLarge = base.numeralExtraLarge.copy(
       fontFamily = BrewLogWearColors.OutfitFontFamily,
       fontFeatureSettings = "tnum",
+      fontWeight = FontWeight.Normal,
     ),
     numeralLarge = base.numeralLarge.copy(
       fontFamily = BrewLogWearColors.OutfitFontFamily,
       fontFeatureSettings = "tnum",
+      fontWeight = FontWeight.Normal,
     ),
     numeralMedium = base.numeralMedium.copy(
       fontFamily = BrewLogWearColors.OutfitFontFamily,
       fontFeatureSettings = "tnum",
+      fontWeight = FontWeight.Normal,
     ),
     numeralSmall = base.numeralSmall.copy(
       fontFamily = BrewLogWearColors.OutfitFontFamily,
       fontFeatureSettings = "tnum",
+      fontWeight = FontWeight.Normal,
     ),
     numeralExtraSmall = base.numeralExtraSmall.copy(
       fontFamily = BrewLogWearColors.OutfitFontFamily,
       fontFeatureSettings = "tnum",
+      fontWeight = FontWeight.Normal,
     ),
   )
 }

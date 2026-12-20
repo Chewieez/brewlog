@@ -35,14 +35,18 @@ This change updates the Wear OS app to surface `{weight} by {MM:SS}` on both the
 ## Verification Evidence
 
 - **Gradle Build & Unit Tests (`./apps/wearos/gradlew -p apps/wearos :app:assembleDebug :app:testDebugUnitTest`):**
-  - `BUILD SUCCESSFUL in 7s`
-  - XML report totals: **43 tests, 0 failures, 0 errors, 0 skipped**:
+  - `BUILD SUCCESSFUL`
+  - XML report totals: **46 tests, 0 failures, 0 errors, 0 skipped**:
     - `RecipeRepositoryTest`: 4/4
     - `PhoneSyncCoordinatorTest`: 10/10
     - `BrewHapticEngineTest`: 3/3 (including new `respectsInitialEnabledStateAndNotifiesPersistenceCallback`)
     - `WatchContractModelsTest`: 3/3
     - `BrewTimerForegroundServiceTest`: 3/3
     - `BrewTimerEngineTest`: 6/6
-    - `WearScreensTest`: 14/14 (covering Outfit `tnum` typography, `SettingsScreen` toggle, `HomeScreen` `Settings` row, `resolveGuidedStepTargetSecond` / `formatGuidedStepWindow` / `resolveStageTimelineStatus`, `227dp` Guided Recipe dial + `Reset` -> `Current Step` -> `Stages`, and `192dp` paused + imperial `10.6 oz by 02:00` + ambient + blank instruction)
+    - `WearScreensTest`: 17/17 (covering Outfit `tnum` + `FontWeight.Normal` typography, `SettingsScreen` toggle, `HomeScreen` `Settings` row for On/Off, `resolveGuidedStepTargetSecond` / `formatGuidedStepWindow` / `resolveStageTimelineStatus`, ambient target separator luminance, `targetSecond = null` omission, `227dp` Guided Recipe dial + `Reset` -> `Current Step` -> `Stages` ordering & badge pairing, post-final-stage tail UI, and `192dp` paused `Next:` suppression + imperial `10.6 oz by 02:00` + ambient + blank instruction)
+- **Whole-Branch Code Review Fixes:**
+  - Explicitly set `fontWeight = FontWeight.Normal` on `BrewLogWearTypography.numeralExtraLarge..numeralExtraSmall` (Wear M3 defaults were `550–580`).
+  - Dimmed ambient `" by "` separator (`ambientTargetMutedColor()` = `AmbientAccent.copy(alpha = 0.7f)`) so `{weight}` and `{MM:SS}` remain brighter than `" by "` on `#000000`.
+  - Tightened `WearScreensTest` assertions for ordering, paired stage badges, `192dp` paused `"Next:"` suppression, blank instruction, post-final-stage tail UI, null target, and `HomeScreen` `"Haptics: Off"`.
 - **Emulator Visual Verification (`Wear_OS_XL_Round`):**
   - Blocked on missing local AVD system image: `/Users/greglawrence/Library/Android/sdk/system-images/android-37.0/android-wear-signed/` is empty (`arm64-v8a/` directory missing) and `cmdline-tools`/`sdkmanager` is not installed on this host, so `emulator -avd Wear_OS_XL_Round` exited with `FATAL | Cannot find AVD system path`. Re-download the Wear OS `android-37.0` `arm64-v8a` image in Android Studio SDK Manager to perform live emulator screenshot verification.

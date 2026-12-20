@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -498,14 +501,19 @@ class WearScreensTest {
         val typo = MaterialTheme.typography
         assertEquals(BrewLogWearColors.OutfitFontFamily, typo.numeralExtraLarge.fontFamily)
         assertEquals("tnum", typo.numeralExtraLarge.fontFeatureSettings)
+        assertEquals(FontWeight.Normal, typo.numeralExtraLarge.fontWeight)
         assertEquals(BrewLogWearColors.OutfitFontFamily, typo.numeralLarge.fontFamily)
         assertEquals("tnum", typo.numeralLarge.fontFeatureSettings)
+        assertEquals(FontWeight.Normal, typo.numeralLarge.fontWeight)
         assertEquals(BrewLogWearColors.OutfitFontFamily, typo.numeralMedium.fontFamily)
         assertEquals("tnum", typo.numeralMedium.fontFeatureSettings)
+        assertEquals(FontWeight.Normal, typo.numeralMedium.fontWeight)
         assertEquals(BrewLogWearColors.OutfitFontFamily, typo.numeralSmall.fontFamily)
         assertEquals("tnum", typo.numeralSmall.fontFeatureSettings)
+        assertEquals(FontWeight.Normal, typo.numeralSmall.fontWeight)
         assertEquals(BrewLogWearColors.OutfitFontFamily, typo.numeralExtraSmall.fontFamily)
         assertEquals("tnum", typo.numeralExtraSmall.fontFeatureSettings)
+        assertEquals(FontWeight.Normal, typo.numeralExtraSmall.fontWeight)
         checked = true
       }
     }
@@ -612,44 +620,68 @@ class WearScreensTest {
     composeTestRule.onNodeWithText("300g by 02:00").assertIsDisplayed()
     composeTestRule.onNodeWithText("Next: Drawdown").assertIsDisplayed()
 
-    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Reset"))
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Current Step"))
     composeTestRule.onNodeWithText("Reset").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Current Step").assertIsDisplayed()
+    val resetTop = composeTestRule.onNodeWithText("Reset").fetchSemanticsNode().boundsInRoot.top
+    val currentStepTop = composeTestRule.onNodeWithText("Current Step").fetchSemanticsNode().boundsInRoot.top
+    assertTrue("Expected Reset ($resetTop) above Current Step ($currentStepTop)", resetTop < currentStepTop)
     composeTestRule.onNodeWithText("Haptics").assertDoesNotExist()
 
-    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Current Step"))
-    composeTestRule.onNodeWithText("Current Step").assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("00:45 - 02:00 (75s)"))
+    composeTestRule.onNodeWithText("00:45 - 02:00 (75s)").assertIsDisplayed()
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Pour gently in concentric circles to 300g."))
     composeTestRule.onNodeWithText("Pour gently in concentric circles to 300g.").assertIsDisplayed()
 
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Stages (2/3)"))
     composeTestRule.onNodeWithText("Stages (2/3)").assertIsDisplayed()
-    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Done"))
-    composeTestRule.onNodeWithText("Done").assertIsDisplayed()
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Now"))
+    composeTestRule.onNodeWithText("1. Bloom").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Done").assertIsDisplayed()
     composeTestRule.onNodeWithText("Now").assertIsDisplayed()
+    val bloomTop = composeTestRule.onNodeWithText("1. Bloom").fetchSemanticsNode().boundsInRoot.top
+    val doneTop = composeTestRule.onNodeWithText("Done").fetchSemanticsNode().boundsInRoot.top
+    val nowTop = composeTestRule.onNodeWithText("Now").fetchSemanticsNode().boundsInRoot.top
+    val mainPourRowTop = composeTestRule.onAllNodesWithText("2. Main Pour")
+      .fetchSemanticsNodes()
+      .maxOf { it.boundsInRoot.top }
+    assertTrue("Expected Done paired with 1. Bloom", kotlin.math.abs(doneTop - bloomTop) < 30f)
+    assertTrue("Expected Now paired with 2. Main Pour", kotlin.math.abs(nowTop - mainPourRowTop) < 30f)
+    assertTrue("Expected Bloom ($bloomTop) above Main Pour ($mainPourRowTop)", bloomTop < mainPourRowTop)
+
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("3. Drawdown"))
     composeTestRule.onNodeWithText("3. Drawdown").assertIsDisplayed()
+    val thirdTop = composeTestRule.onNodeWithText("3. Drawdown").fetchSemanticsNode().boundsInRoot.top
+    val mainPourAfterScrollTop = composeTestRule.onAllNodesWithText("2. Main Pour")
+      .fetchSemanticsNodes()
+      .maxOf { it.boundsInRoot.top }
+    assertTrue("Expected 2. Main Pour ($mainPourAfterScrollTop) above 3. Drawdown ($thirdTop)", mainPourAfterScrollTop < thirdTop)
   }
 
   @Test
   @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
   fun activeBrewScreenPausedRecipeAndImperialTargetsFitOn192dp() {
     var isAmbient by mutableStateOf(false)
-    val blankInstructionStage = customRecipe.stages[1].copy(instruction = "")
-    val recipe = customRecipe.copy(stages = listOf(customRecipe.stages[0], blankInstructionStage))
+    val threeStageRecipe = customRecipe.copy(
+      stages = listOf(
+        customRecipe.stages[0],
+        customRecipe.stages[1].copy(instruction = ""),
+        WatchStage("s3", "Drawdown", 120, 60, 300.0, "Let drain.", "drawdown"),
+      ),
+    )
     val state = BrewTimerUiState(
       sessionId = "recipe-imperial-192",
       isPhoneLinkedSession = false,
       mode = WatchBrewMode.RECIPE,
-      recipe = recipe,
+      recipe = threeStageRecipe,
       isRunning = false,
       isFinished = false,
       elapsedMs = 60_000L,
       elapsedSeconds = 60,
       remainingSeconds = 120,
       currentStageIndex = 1,
-      currentStage = blankInstructionStage,
-      nextStage = null,
+      currentStage = threeStageRecipe.stages[1],
+      nextStage = threeStageRecipe.stages[2],
       stageProgress = 0.2f,
       totalProgress = 0.33f,
       splits = emptyList(),
@@ -671,15 +703,117 @@ class WearScreensTest {
     }
 
     composeTestRule.onNodeWithText("10.6 oz by 02:00").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Next: Drawdown").assertDoesNotExist()
     composeTestRule.onNodeWithText("Resume").assertIsDisplayed()
     composeTestRule.onNodeWithText("Finish").assertIsDisplayed()
 
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Current Step"))
     composeTestRule.onNodeWithText("Current Step").assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("00:45 - 02:00 (75s)"))
+    composeTestRule.onNodeWithText("00:45 - 02:00 (75s)").assertIsDisplayed()
+    composeTestRule.onNodeWithText("").assertDoesNotExist()
 
     composeTestRule.runOnUiThread { isAmbient = true }
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("active_brew_ambient_root").assertIsDisplayed()
     composeTestRule.onNodeWithText("10.6 oz by 02:00").assertIsDisplayed()
+  }
+
+  @Test
+  fun activeBrewScreenPostFinalStageTailShowsFinishByAndKeepsFinalStageActive() {
+    val aeroPress = customRecipe.copy(
+      id = "preset-aeropress-inverted",
+      name = "AeroPress Inverted",
+      waterAmountGrams = 225.0,
+      totalTimeSeconds = 150,
+      stages = listOf(
+        WatchStage("ap3", "Steep", 40, 60, 225.0, "Steep.", "other"),
+        WatchStage("ap4", "Gentle Press", 100, 30, 225.0, "Press smoothly.", "press"),
+      ),
+    )
+    val state = BrewTimerUiState(
+      sessionId = "tail-test",
+      isPhoneLinkedSession = false,
+      mode = WatchBrewMode.RECIPE,
+      recipe = aeroPress,
+      isRunning = true,
+      isFinished = false,
+      elapsedMs = 135_000L,
+      elapsedSeconds = 135,
+      remainingSeconds = 15,
+      currentStageIndex = 1,
+      currentStage = aeroPress.stages[1],
+      nextStage = null,
+      stageProgress = 1f,
+      totalProgress = 0.9f,
+      splits = emptyList(),
+      weightUnit = WatchWeightUnit.METRIC,
+      temperatureUnit = WatchTempUnit.CELSIUS,
+    )
+
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        ActiveBrewScreen(
+          state = state,
+          isAmbient = false,
+          onPauseResume = {},
+          onReset = {},
+          onSplit = {},
+          onFinish = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("225g by 02:30").assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("01:40 - 02:10 (30s) · Finish by 02:30"))
+    composeTestRule.onNodeWithText("01:40 - 02:10 (30s) · Finish by 02:30").assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Now"))
+    composeTestRule.onNodeWithText("Now").assertIsDisplayed()
+  }
+
+  @Test
+  fun targetReadoutOmitsByWhenNullAndAmbientMutedSeparatorIsDimmerThanPrimary() {
+    val weightOnly = buildTargetReadoutAnnotatedString(
+      weightText = "300g",
+      targetSecond = null,
+      primaryColor = BrewLogWearColors.Accent,
+      mutedColor = BrewLogWearColors.ForegroundSecondary,
+    )
+    assertEquals("300g", weightOnly.text)
+
+    val ambientMuted = ambientTargetMutedColor()
+    val effectiveMuted = Color(
+      red = ambientMuted.red * ambientMuted.alpha,
+      green = ambientMuted.green * ambientMuted.alpha,
+      blue = ambientMuted.blue * ambientMuted.alpha,
+      alpha = 1f,
+    )
+    assertTrue(
+      "Expected ambient ' by ' color ($effectiveMuted) to be dimmer than AmbientAccent (${BrewLogWearColors.AmbientAccent})",
+      effectiveMuted.luminance() < BrewLogWearColors.AmbientAccent.luminance(),
+    )
+  }
+
+  @Test
+  @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
+  fun homeScreenShowsHapticsOffWhenDisabled() {
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        HomeScreen(
+          customRecipes = emptyList(),
+          presetRecipes = listOf(presetRecipe),
+          weightUnit = WatchWeightUnit.METRIC,
+          activeSession = null,
+          hapticsEnabled = false,
+          onOpenActiveBrew = {},
+          onStartFreeBrew = {},
+          onSelectRecipe = {},
+          onOpenSettings = {},
+        )
+      }
+    }
+
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Haptics: Off"))
+    composeTestRule.onNodeWithText("Haptics: Off").assertIsDisplayed()
   }
 }

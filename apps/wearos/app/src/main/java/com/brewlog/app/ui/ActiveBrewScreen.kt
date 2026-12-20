@@ -784,6 +784,8 @@ internal fun formatGuidedStepWindow(
   }
 }
 
+internal fun ambientTargetMutedColor(): Color = BrewLogWearColors.AmbientAccent.copy(alpha = 0.7f)
+
 internal fun buildTargetReadoutAnnotatedString(
   weightText: String,
   targetSecond: Int?,
@@ -1046,7 +1048,7 @@ private fun AmbientActiveBrewFace(
             weightText = formatWatchWeight(targetGrams, state.weightUnit),
             targetSecond = targetSecond,
             primaryColor = BrewLogWearColors.AmbientAccent,
-            mutedColor = BrewLogWearColors.ForegroundMuted,
+            mutedColor = ambientTargetMutedColor(),
           ),
           style = BrewLogWearColors.TimerNumeralStyle.copy(
             fontSize = if (compactViewport) 13.sp else 14.sp,
