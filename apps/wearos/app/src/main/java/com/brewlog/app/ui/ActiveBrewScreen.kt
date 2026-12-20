@@ -183,8 +183,8 @@ fun ActiveBrewScreen(
                 text = buildTargetReadoutAnnotatedString(
                   weightText = formatWatchWeight(targetGrams, state.weightUnit),
                   targetSecond = targetSecond,
-                  primaryColor = BrewLogWearColors.Accent,
-                  mutedColor = BrewLogWearColors.ForegroundSecondary,
+                  primaryColor = BrewLogWearColors.ForegroundSecondary,
+                  mutedColor = BrewLogWearColors.Accent,
                 ),
                 style = BrewLogWearColors.TimerNumeralStyle.copy(
                   fontSize = if (compactViewport) 13.5.sp else 15.sp,
@@ -786,8 +786,6 @@ internal fun formatGuidedStepWindow(
   }
 }
 
-internal fun ambientTargetMutedColor(): Color = BrewLogWearColors.AmbientAccent.copy(alpha = 0.7f)
-
 internal fun buildTargetReadoutAnnotatedString(
   weightText: String,
   targetSecond: Int?,
@@ -1050,8 +1048,8 @@ private fun AmbientActiveBrewFace(
           text = buildTargetReadoutAnnotatedString(
             weightText = formatWatchWeight(targetGrams, state.weightUnit),
             targetSecond = targetSecond,
-            primaryColor = BrewLogWearColors.AmbientAccent,
-            mutedColor = ambientTargetMutedColor(),
+            primaryColor = BrewLogWearColors.ForegroundMuted,
+            mutedColor = BrewLogWearColors.AmbientAccent,
           ),
           style = BrewLogWearColors.TimerNumeralStyle.copy(
             fontSize = if (compactViewport) 13.sp else 14.sp,

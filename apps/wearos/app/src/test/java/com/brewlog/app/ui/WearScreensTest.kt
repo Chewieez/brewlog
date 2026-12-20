@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.wear.compose.material3.MaterialTheme
@@ -772,25 +771,29 @@ class WearScreensTest {
   }
 
   @Test
-  fun targetReadoutOmitsByWhenNullAndAmbientMutedSeparatorIsDimmerThanPrimary() {
+  fun targetReadoutOmitsByWhenNullAndUsesAccentForByWithNeutralValues() {
     val weightOnly = buildTargetReadoutAnnotatedString(
       weightText = "300g",
       targetSecond = null,
-      primaryColor = BrewLogWearColors.Accent,
-      mutedColor = BrewLogWearColors.ForegroundSecondary,
+      primaryColor = BrewLogWearColors.ForegroundSecondary,
+      mutedColor = BrewLogWearColors.Accent,
     )
     assertEquals("300g", weightOnly.text)
 
-    val ambientMuted = ambientTargetMutedColor()
-    val effectiveMuted = Color(
-      red = ambientMuted.red * ambientMuted.alpha,
-      green = ambientMuted.green * ambientMuted.alpha,
-      blue = ambientMuted.blue * ambientMuted.alpha,
-      alpha = 1f,
+    val active = buildTargetReadoutAnnotatedString(
+      weightText = "300g",
+      targetSecond = 75,
+      primaryColor = BrewLogWearColors.ForegroundSecondary,
+      mutedColor = BrewLogWearColors.Accent,
     )
+    assertEquals("300g by 01:15", active.text)
+    assertEquals(BrewLogWearColors.ForegroundSecondary, active.spanStyles[0].item.color)
+    assertEquals(BrewLogWearColors.Accent, active.spanStyles[1].item.color)
+    assertEquals(BrewLogWearColors.ForegroundSecondary, active.spanStyles[2].item.color)
+
     assertTrue(
-      "Expected ambient ' by ' color ($effectiveMuted) to be dimmer than AmbientAccent (${BrewLogWearColors.AmbientAccent})",
-      effectiveMuted.luminance() < BrewLogWearColors.AmbientAccent.luminance(),
+      "Expected ambient numeric color (${BrewLogWearColors.ForegroundMuted}) to remain brighter than AmbientAccent ' by ' (${BrewLogWearColors.AmbientAccent})",
+      BrewLogWearColors.ForegroundMuted.luminance() > BrewLogWearColors.AmbientAccent.luminance(),
     )
   }
 

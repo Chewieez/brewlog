@@ -22,7 +22,7 @@ This change updates the Wear OS app to surface `{weight} by {MM:SS}` on both the
   - Removed `hapticsEnabled` and `onToggleHaptics` from `ActiveBrewScreen`.
 - **Guided Recipe Dial, Ambient Mode & Below-the-Fold Details (`ActiveBrewScreen.kt`):**
   - Added pure internal helpers: `resolveGuidedStepTargetSecond`, `resolveStageTimelineStatus`, `formatGuidedStepWindow`, and `buildTargetReadoutAnnotatedString`, leaving `BrewTimerEngine` and `BrewTimerUiState` untouched.
-  - Replaced `-> {weight}` on active and ambient Guided Recipe dials with `{weight} by {MM:SS}` (accented weight & timestamp with secondary/muted `" by "`), falling back to `recipe.totalTimeSeconds` during post-final-stage tails.
+  - Replaced `-> {weight}` on active and ambient Guided Recipe dials with `{weight} by {MM:SS}` (neutral secondary/muted numbers with copper `Accent` / `AmbientAccent` `" by "`), falling back to `recipe.totalTimeSeconds` during post-final-stage tails.
   - Kept the 1-line stage header (`idx/total • stageName`) and `Next:` line behavior (hidden only when paused on `192dp` so `Resume` + `Finish` fit without hiding `{weight} by {MM:SS}`).
   - Ordered Guided Recipe below-the-fold content as `Reset` -> `Current Step` (title, water target, `{start} - {end} ({duration}s)` plus `" · Finish by {target}"` during post-stage tails, full `instruction` when non-blank) -> `Stages (n/total)` (`Done` / `Now` / upcoming rows with prefixed `stage_${stage.id}` keys).
 
@@ -46,7 +46,7 @@ This change updates the Wear OS app to surface `{weight} by {MM:SS}` on both the
     - `WearScreensTest`: 17/17 (covering Outfit `tnum` + `FontWeight.Normal` typography, `SettingsScreen` toggle, `HomeScreen` `Settings` row for On/Off, `resolveGuidedStepTargetSecond` / `formatGuidedStepWindow` / `resolveStageTimelineStatus`, ambient target separator luminance, `targetSecond = null` omission, `227dp` Guided Recipe dial + `Reset` -> `Current Step` -> `Stages` ordering & badge pairing, post-final-stage tail UI, and `192dp` paused `Next:` suppression + imperial `10.6 oz by 02:00` + ambient + blank instruction)
 - **Whole-Branch Code Review Fixes:**
   - Explicitly set `fontWeight = FontWeight.Normal` on `BrewLogWearTypography.numeralExtraLarge..numeralExtraSmall` (Wear M3 defaults were `550–580`).
-  - Dimmed ambient `" by "` separator (`ambientTargetMutedColor()` = `AmbientAccent.copy(alpha = 0.7f)`) so `{weight}` and `{MM:SS}` remain brighter than `" by "` on `#000000`.
+  - Styled target numbers with `ForegroundMuted` (brighter than `AmbientAccent` `" by "` on `#000000`) and active target numbers with `ForegroundSecondary` (paired with `Accent` `" by "`).
   - Tightened `WearScreensTest` assertions for ordering, paired stage badges, `192dp` paused `"Next:"` suppression, blank instruction, post-final-stage tail UI, null target, and `HomeScreen` `"Haptics: Off"`.
 - **Emulator Visual Verification (`Wear_OS_XL_Round` / `emulator-5554`, `480x480` @ `320dpi`):**
   - Installed `app-debug.apk` explicitly with `adb -s emulator-5554`.
