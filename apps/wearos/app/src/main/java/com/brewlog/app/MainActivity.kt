@@ -160,7 +160,6 @@ class MainActivity : ComponentActivity() {
                 presetRecipes = presetRecipes,
                 weightUnit = library.weightUnit,
                 activeSession = timerState,
-                hapticsEnabled = hapticsEnabled,
                 onOpenActiveBrew = {
                   navController.navigate(ROUTE_ACTIVE_BREW) {
                     launchSingleTop = true

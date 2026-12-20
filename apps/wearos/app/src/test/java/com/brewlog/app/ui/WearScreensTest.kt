@@ -95,7 +95,6 @@ class WearScreensTest {
           presetRecipes = listOf(presetRecipe),
           weightUnit = WatchWeightUnit.METRIC,
           activeSession = null,
-          hapticsEnabled = true,
           onOpenActiveBrew = {},
           onStartFreeBrew = { freeBrewClicks++ },
           onSelectRecipe = { selectedRecipeId = it.id },
@@ -125,7 +124,8 @@ class WearScreensTest {
 
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Settings"))
     composeTestRule.onNodeWithText("Settings").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Haptics: On").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("settings_gear_icon", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Haptics", substring = true).assertDoesNotExist()
     composeTestRule.onNode(buttonRole and hasText("Settings"))
       .assertIsDisplayed()
       .performClick()
@@ -852,7 +852,7 @@ class WearScreensTest {
 
   @Test
   @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
-  fun homeScreenShowsHapticsOffWhenDisabled() {
+  fun homeScreenSettingsRowShowsGearIconWithoutHapticsSubtitleOn192dp() {
     composeTestRule.setContent {
       BrewLogWearTheme {
         HomeScreen(
@@ -860,7 +860,6 @@ class WearScreensTest {
           presetRecipes = listOf(presetRecipe),
           weightUnit = WatchWeightUnit.METRIC,
           activeSession = null,
-          hapticsEnabled = false,
           onOpenActiveBrew = {},
           onStartFreeBrew = {},
           onSelectRecipe = {},
@@ -869,8 +868,10 @@ class WearScreensTest {
       }
     }
 
-    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Haptics: Off"))
-    composeTestRule.onNodeWithText("Haptics: Off").assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Settings"))
+    composeTestRule.onNodeWithText("Settings").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("settings_gear_icon", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Haptics", substring = true).assertDoesNotExist()
   }
 
   @Test
@@ -904,7 +905,6 @@ class WearScreensTest {
           presetRecipes = listOf(presetRecipe),
           weightUnit = WatchWeightUnit.METRIC,
           activeSession = activeSession,
-          hapticsEnabled = true,
           onOpenActiveBrew = {},
           onStartFreeBrew = {},
           onSelectRecipe = {},
@@ -926,16 +926,15 @@ class WearScreensTest {
   @Test
   @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
   fun homeScreenPreservesScrollPositionWhenSessionIsUnchanged() {
-    var hapticsEnabled by mutableStateOf(true)
+    var weightUnit by mutableStateOf(WatchWeightUnit.METRIC)
 
     composeTestRule.setContent {
       BrewLogWearTheme {
         HomeScreen(
           customRecipes = listOf(customRecipe),
           presetRecipes = listOf(presetRecipe),
-          weightUnit = WatchWeightUnit.METRIC,
+          weightUnit = weightUnit,
           activeSession = null,
-          hapticsEnabled = hapticsEnabled,
           onOpenActiveBrew = {},
           onStartFreeBrew = {},
           onSelectRecipe = {},
@@ -947,7 +946,7 @@ class WearScreensTest {
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Presets"))
     composeTestRule.onNodeWithText("Presets").assertIsDisplayed()
 
-    composeTestRule.runOnUiThread { hapticsEnabled = false }
+    composeTestRule.runOnUiThread { weightUnit = WatchWeightUnit.IMPERIAL }
     composeTestRule.waitForIdle()
 
     composeTestRule.onNodeWithText("Presets").assertIsDisplayed()

@@ -124,7 +124,7 @@ Render below-the-fold items inside `TransformingLazyColumn` in this order (with 
 
 ### 6. Watch Settings Screen & Haptics Migration (`HomeScreen.kt`, `SettingsScreen.kt`, `MainActivity.kt`, `BrewHapticEngine.kt`, `BrewLogWearApplication.kt`)
 - **Remove `Haptics` from `ActiveBrewScreen`:** Drop `hapticsEnabled` and `onToggleHaptics` parameters from `ActiveBrewScreen` and its callers (`MainActivity.kt`, `WearScreensTest.kt`).
-- **`HomeScreen.kt`:** Add an `onOpenSettings: () -> Unit` callback and a `"Settings"` button (`TransformingSurfaceBox` or `Button` at the bottom of `TransformingLazyColumn`, below `Presets`, with `"Haptics: On"` / `"Off"` secondary cue or clean `"Settings"` label).
+- **`HomeScreen.kt`:** Add an `onOpenSettings: () -> Unit` callback and a `"Settings"` button (`TransformingSurfaceBox` at the bottom of `TransformingLazyColumn`, below `Presets`, with a leading `ic_settings_gear` icon and clean `"Settings"` label without a `Haptics` subtitle).
 - **`SettingsScreen.kt` (new):** Wear Material 3 `ScreenScaffold` + `TransformingLazyColumn` with `"Settings"` `ListSubHeader` and the `"Haptics"` `SwitchButton` (`On` / `Off` secondary label, matching the existing toggle styling). Back navigation uses `SwipeDismissableNavHost`'s built-in swipe-to-dismiss (`ROUTE_SETTINGS = "settings"` in `MainActivity.kt`).
 - **Persistence (`BrewHapticEngine.kt` / `BrewLogWearApplication.kt`):** Accept optional initial state and `onChanged: (Boolean) -> Unit` callback (or `SharedPreferences` backed in `BrewLogWearApplication` using `"brewlog_wear_prefs"` / `"haptics_enabled"`, defaulting to `true`) so existing `BrewHapticEngineTest` unit tests remain clean and toggle state persists across watch app restarts.
 

@@ -57,7 +57,6 @@ fun HomeScreen(
   presetRecipes: List<WatchRecipe>,
   weightUnit: WatchWeightUnit,
   activeSession: BrewTimerUiState?,
-  hapticsEnabled: Boolean,
   onOpenActiveBrew: () -> Unit,
   onStartFreeBrew: () -> Unit,
   onSelectRecipe: (WatchRecipe) -> Unit,
@@ -265,24 +264,30 @@ fun HomeScreen(
           containerColor = BrewLogWearColors.Panel,
           borderColor = BrewLogWearColors.PanelBorder,
           shape = RoundedCornerShape(18.dp),
-          contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+          contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
           onClick = onOpenSettings,
           modifier = Modifier
             .fillMaxWidth()
             .transformedHeight(this, transformationSpec),
         ) {
-          Column(modifier = Modifier.fillMaxWidth()) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(
+              painter = painterResource(id = R.drawable.ic_settings_gear),
+              contentDescription = null,
+              tint = BrewLogWearColors.ForegroundSecondary,
+              modifier = Modifier
+                .size(18.dp)
+                .testTag("settings_gear_icon"),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
             Text(
               text = "Settings",
               color = BrewLogWearColors.Foreground,
               fontSize = 14.sp,
               fontWeight = FontWeight.SemiBold,
-              maxLines = 1,
-            )
-            Text(
-              text = if (hapticsEnabled) "Haptics: On" else "Haptics: Off",
-              color = BrewLogWearColors.ForegroundSecondary,
-              fontSize = 11.sp,
               maxLines = 1,
             )
           }
