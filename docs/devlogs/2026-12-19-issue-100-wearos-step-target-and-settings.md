@@ -28,7 +28,8 @@ This change updates the Wear OS app to surface `{weight} by {MM:SS}` on both the
 
 ## Safeguards & Design Notes
 
-- Zero changes to DataLayer sync payloads, `BrewTimerEngine` tick/haptic logic, or `PreBrewScreen`'s `18g -> 300g` dose-to-water summary.
+- Zero changes to DataLayer sync payloads or `BrewTimerEngine` tick/haptic logic.
+- Updated `PreBrewScreen`'s dose-to-water summary from orange `30g -> 500g` to neutral `ForegroundSecondary` `30g / 500g` so no `->` strings remain anywhere in the Wear OS UI.
 - Full `1.dp` borders and explicit `"Done"` / `"Now"` text labels distinguish stage states without one-sided accent bars or color-only indicators.
 - `BrewHapticEngine` keeps default constructor arguments so existing callers and tests remain compatible.
 

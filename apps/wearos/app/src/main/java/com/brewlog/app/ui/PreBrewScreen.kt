@@ -94,8 +94,8 @@ fun PreBrewScreen(
           )
           Spacer(modifier = Modifier.height(4.dp))
           Text(
-            text = "${formatWatchWeight(recipe.coffeeDoseGrams, weightUnit)} -> ${formatWatchWeight(recipe.waterAmountGrams, weightUnit)}",
-            color = BrewLogWearColors.Accent,
+            text = "${formatWatchWeight(recipe.coffeeDoseGrams, weightUnit)} / ${formatWatchWeight(recipe.waterAmountGrams, weightUnit)}",
+            color = BrewLogWearColors.ForegroundSecondary,
             style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 16.sp),
             maxLines = 1,
           )
