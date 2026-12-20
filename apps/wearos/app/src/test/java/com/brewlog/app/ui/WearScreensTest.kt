@@ -84,6 +84,7 @@ class WearScreensTest {
   fun homeScreenRendersFreeBrewSavedRecipesAndPresetsOnSmallRoundViewport() {
     var freeBrewClicks = 0
     var selectedRecipeId: String? = null
+    var settingsClicks = 0
 
     composeTestRule.setContent {
       BrewLogWearTheme {
@@ -92,9 +93,11 @@ class WearScreensTest {
           presetRecipes = listOf(presetRecipe),
           weightUnit = WatchWeightUnit.METRIC,
           activeSession = null,
+          hapticsEnabled = true,
           onOpenActiveBrew = {},
           onStartFreeBrew = { freeBrewClicks++ },
           onSelectRecipe = { selectedRecipeId = it.id },
+          onOpenSettings = { settingsClicks++ },
         )
       }
     }
@@ -117,6 +120,14 @@ class WearScreensTest {
     composeTestRule.onNodeWithText("Presets").assertIsDisplayed()
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Ultimate V60"))
     composeTestRule.onNodeWithText("Ultimate V60").assertIsDisplayed()
+
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Settings"))
+    composeTestRule.onNodeWithText("Settings").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Haptics: On").assertIsDisplayed()
+    composeTestRule.onNode(buttonRole and hasText("Settings"))
+      .assertIsDisplayed()
+      .performClick()
+    assertEquals(1, settingsClicks)
   }
 
   @Test

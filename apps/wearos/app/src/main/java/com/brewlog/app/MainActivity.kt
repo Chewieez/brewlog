@@ -33,6 +33,7 @@ import com.brewlog.app.ui.ActiveBrewScreen
 import com.brewlog.app.ui.BrewCompleteScreen
 import com.brewlog.app.ui.HomeScreen
 import com.brewlog.app.ui.PreBrewScreen
+import com.brewlog.app.ui.SettingsScreen
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -159,6 +160,7 @@ class MainActivity : ComponentActivity() {
                 presetRecipes = presetRecipes,
                 weightUnit = library.weightUnit,
                 activeSession = timerState,
+                hapticsEnabled = hapticsEnabled,
                 onOpenActiveBrew = {
                   navController.navigate(ROUTE_ACTIVE_BREW) {
                     launchSingleTop = true
@@ -179,6 +181,20 @@ class MainActivity : ComponentActivity() {
                 onSelectRecipe = { recipe ->
                   val encodedId = Uri.encode(recipe.id)
                   navController.navigate("pre_brew/$encodedId")
+                },
+                onOpenSettings = {
+                  navController.navigate(ROUTE_SETTINGS) {
+                    launchSingleTop = true
+                  }
+                },
+              )
+            }
+
+            composable(ROUTE_SETTINGS) {
+              SettingsScreen(
+                hapticsEnabled = hapticsEnabled,
+                onToggleHaptics = { enabled ->
+                  app.hapticEngine.setEnabled(enabled)
                 },
               )
             }
@@ -365,5 +381,6 @@ class MainActivity : ComponentActivity() {
     private const val ROUTE_PRE_BREW = "pre_brew/{recipeId}"
     private const val ROUTE_ACTIVE_BREW = "active_brew"
     private const val ROUTE_BREW_COMPLETE = "brew_complete"
+    private const val ROUTE_SETTINGS = "settings"
   }
 }

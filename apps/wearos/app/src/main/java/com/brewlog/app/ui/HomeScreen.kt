@@ -52,9 +52,11 @@ fun HomeScreen(
   presetRecipes: List<WatchRecipe>,
   weightUnit: WatchWeightUnit,
   activeSession: BrewTimerUiState?,
+  hapticsEnabled: Boolean,
   onOpenActiveBrew: () -> Unit,
   onStartFreeBrew: () -> Unit,
   onSelectRecipe: (WatchRecipe) -> Unit,
+  onOpenSettings: () -> Unit,
 ) {
   val listState = rememberTransformingLazyColumnState()
   val transformationSpec = rememberTransformationSpec()
@@ -240,6 +242,36 @@ fun HomeScreen(
             transformation = SurfaceTransformation(transformationSpec),
             onClick = { onSelectRecipe(recipe) },
           )
+        }
+      }
+
+      item(key = "settings_entry") {
+        TransformingSurfaceBox(
+          transformation = SurfaceTransformation(transformationSpec),
+          containerColor = BrewLogWearColors.Panel,
+          borderColor = BrewLogWearColors.PanelBorder,
+          shape = RoundedCornerShape(18.dp),
+          contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+          onClick = onOpenSettings,
+          modifier = Modifier
+            .fillMaxWidth()
+            .transformedHeight(this, transformationSpec),
+        ) {
+          Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+              text = "Settings",
+              color = BrewLogWearColors.Foreground,
+              fontSize = 14.sp,
+              fontWeight = FontWeight.SemiBold,
+              maxLines = 1,
+            )
+            Text(
+              text = if (hapticsEnabled) "Haptics: On" else "Haptics: Off",
+              color = BrewLogWearColors.ForegroundSecondary,
+              fontSize = 11.sp,
+              maxLines = 1,
+            )
+          }
         }
       }
     }
