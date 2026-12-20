@@ -224,7 +224,7 @@ fun ActiveBrewScreen(
               if (nextText.isNotBlank()) {
                 Text(
                   text = nextText,
-                  modifier = Modifier.padding(horizontal = if (compactViewport) 6.dp else 8.dp),
+                  modifier = Modifier.padding(horizontal = if (compactViewport) 12.dp else 8.dp),
                   color = BrewLogWearColors.ForegroundSecondary,
                   style = dialFontPaddingStyle.copy(
                     fontSize = 11.sp,
