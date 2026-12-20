@@ -78,6 +78,7 @@ class BrewTimerEngine(
   private var lastAnnouncedStageIndex: Int = -1
   private var lastCountdownSecond: Int = -1
   private var lastRemoteTimestampEpochMs: Long = 0L
+  private var phoneClockSkewMs: Long? = null
 
   fun currentTimeEpochMs(): Long = clock.currentTimeEpochMs()
 
@@ -100,6 +101,7 @@ class BrewTimerEngine(
       this.lastAnnouncedStageIndex = -1
       this.lastCountdownSecond = -1
       this.lastRemoteTimestampEpochMs = 0L
+      this.phoneClockSkewMs = null
 
       if (mode == WatchBrewMode.RECIPE && recipe.stages.isNotEmpty() && recipe.stages[0].startSecond == 0) {
         lastAnnouncedStageIndex = 0
@@ -233,6 +235,9 @@ class BrewTimerEngine(
 
       val wasSameActiveSession = sessionId == remoteSession.sessionId
       val wasAlreadyFinished = isFinished
+      if (!wasSameActiveSession) {
+        phoneClockSkewMs = null
+      }
 
       lastRemoteTimestampEpochMs = remoteSession.updatedAtEpochMs
       sessionId = remoteSession.sessionId
@@ -245,6 +250,7 @@ class BrewTimerEngine(
       )
 
       if (command.action == WatchTimerAction.RESET) {
+        phoneClockSkewMs = null
         accumulatedMs = 0L
         runStartRealtimeMs = clock.elapsedRealtimeMs()
         isRunning = false
@@ -256,9 +262,24 @@ class BrewTimerEngine(
         return
       }
 
+      val rawSkewMs = clock.currentTimeEpochMs() - remoteSession.updatedAtEpochMs
+      val isFreshStart = command.action == WatchTimerAction.START && remoteSession.elapsedMs == 0L
       val deltaMs = if (remoteSession.isRunning && !remoteSession.isFinished) {
-        maxOf(0L, clock.currentTimeEpochMs() - remoteSession.updatedAtEpochMs)
+        val existingSkew = phoneClockSkewMs
+        if (isFreshStart) {
+          phoneClockSkewMs = rawSkewMs
+          0L
+        } else if (existingSkew != null) {
+          val calibratedSkew = minOf(existingSkew, rawSkewMs)
+          phoneClockSkewMs = calibratedSkew
+          maxOf(0L, rawSkewMs - calibratedSkew)
+        } else {
+          // Uncalibrated mid-stage join: preserve wall-clock extrapolation.
+          maxOf(0L, rawSkewMs)
+        }
       } else {
+        val existingSkew = phoneClockSkewMs
+        phoneClockSkewMs = if (existingSkew != null) minOf(existingSkew, rawSkewMs) else rawSkewMs
         0L
       }
       val extrapolatedMs = maxOf(0L, remoteSession.elapsedMs + deltaMs)
@@ -299,6 +320,7 @@ class BrewTimerEngine(
       lastAnnouncedStageIndex = -1
       lastCountdownSecond = -1
       lastRemoteTimestampEpochMs = 0L
+      phoneClockSkewMs = null
       _state.value = null
     }
   }

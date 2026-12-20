@@ -36,13 +36,13 @@ This change updates the Wear OS app to surface `{weight} by {MM:SS}` on both the
 
 - **Gradle Build & Unit Tests (`./apps/wearos/gradlew -p apps/wearos :app:assembleDebug :app:testDebugUnitTest`):**
   - `BUILD SUCCESSFUL`
-  - XML report totals: **47 tests, 0 failures, 0 errors, 0 skipped**:
+  - XML report totals: **49 tests, 0 failures, 0 errors, 0 skipped**:
     - `RecipeRepositoryTest`: 4/4
     - `PhoneSyncCoordinatorTest`: 10/10
     - `BrewHapticEngineTest`: 3/3 (including new `respectsInitialEnabledStateAndNotifiesPersistenceCallback`)
     - `WatchContractModelsTest`: 3/3
     - `BrewTimerForegroundServiceTest`: 3/3
-    - `BrewTimerEngineTest`: 6/6
+    - `BrewTimerEngineTest`: 8/8 (including new watch-ahead and watch-behind clock-skew calibration tests)
     - `WearScreensTest`: 18/18 (covering Outfit `tnum` + `FontWeight.Normal` typography, `SettingsScreen` toggle, `HomeScreen` `Settings` row for On/Off and scroll-to-top after active session clears, `resolveGuidedStepTargetSecond` / `formatGuidedStepWindow` / `resolveStageTimelineStatus`, active/ambient target color assertions, `targetSecond = null` omission, `227dp` Guided Recipe dial + `Reset` -> `Current Step` -> `Stages` ordering & badge pairing, post-final-stage tail UI, and `192dp` paused `Next:` suppression + imperial `10.6 oz by 02:00` + ambient + blank instruction)
 - **Whole-Branch Code Review Fixes:**
   - Explicitly set `fontWeight = FontWeight.Normal` on `BrewLogWearTypography.numeralExtraLarge..numeralExtraSmall` (Wear M3 defaults were `550–580`).
@@ -56,3 +56,4 @@ This change updates the Wear OS app to surface `{weight} by {MM:SS}` on both the
 - **Physical Watch Verification (`SM_L705U`, `192.168.68.91:39339`):**
   - Signed with the matching mobile debug keystore (`apps/mobile/android/app/debug.keystore`, `SHA-256: fac61745...33b9c`) so Wearable DataLayer sync works bidirectionally with the phone app.
   - Fixed `HomeScreen` scroll drift after stopping a phone-started timer by scrolling `TransformingLazyColumn` back to index `0` when an active session clears (`rememberSaveable` + `LaunchedEffect`), preserving browse scroll position when returning from `PreBrewScreen` or `SettingsScreen`.
+  - Fixed 2–3s phone-to-watch start jump caused by wall-clock skew (`watch - mac = +3,959 ms` measured on `SM_L705U`) by calibrating per-session `phoneClockSkewMs` inside `BrewTimerEngine.applyRemoteCommand()` (fresh `START` at `elapsedMs == 0L` sets `phoneClockSkewMs = rawSkewMs` and starts at `0L`; subsequent commands tighten the skew offset via `minOf` and extrapolate only transit delay above the calibrated offset).

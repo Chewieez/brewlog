@@ -287,4 +287,119 @@ class BrewTimerEngineTest {
     )
     assertEquals(listOf(HapticCue.BREW_COMPLETE), performer.cues)
   }
+
+  @Test
+  fun calibratesWatchAheadClockSkewOnFreshStartAndSubsequentResume() {
+    // Watch clock is 4,000ms ahead of phone clock
+    val phoneEpochAtStart = 1_700_000_000_000L
+    val clock = FakeClock(realtimeMs = 10_000L, epochMs = phoneEpochAtStart + 4_100L) // +100ms transit
+    val engine = BrewTimerEngine(BrewHapticEngine(RecordingPerformer()), clock)
+
+    val startCommand = WatchCommandPayload(
+      schemaVersion = WATCH_CONTRACT_VERSION,
+      action = WatchTimerAction.START,
+      session = WatchSessionState(
+        schemaVersion = WATCH_CONTRACT_VERSION,
+        sessionId = "skew-ahead-1",
+        origin = WatchCommandOrigin.PHONE,
+        updatedAtEpochMs = phoneEpochAtStart,
+        mode = WatchBrewMode.FREE_BREW,
+        isRunning = true,
+        isFinished = false,
+        elapsedMs = 0L,
+        recipe = sampleRecipe,
+      ),
+    )
+
+    engine.applyRemoteCommand(startCommand)
+    assertEquals(0L, engine.state.value!!.elapsedMs)
+    assertEquals(0, engine.state.value!!.elapsedSeconds)
+
+    // Pause at 15s (watch clock still +4,000ms ahead + 100ms transit)
+    clock.advanceSeconds(15)
+    val phoneEpochAtPause = phoneEpochAtStart + 15_000L
+    engine.applyRemoteCommand(
+      startCommand.copy(
+        action = WatchTimerAction.PAUSE,
+        session = startCommand.session.copy(
+          updatedAtEpochMs = phoneEpochAtPause,
+          isRunning = false,
+          elapsedMs = 15_000L,
+        ),
+      ),
+    )
+    assertEquals(15_000L, engine.state.value!!.elapsedMs)
+
+    // Resume arrives with 1,500ms transit delay (rawSkew = +5,500ms, calibrated = +4,100ms -> +1,400ms)
+    val phoneEpochAtResume = phoneEpochAtStart + 20_000L
+    clock.epochMs = phoneEpochAtResume + 5_500L
+    engine.applyRemoteCommand(
+      startCommand.copy(
+        action = WatchTimerAction.START,
+        session = startCommand.session.copy(
+          updatedAtEpochMs = phoneEpochAtResume,
+          isRunning = true,
+          elapsedMs = 15_000L,
+        ),
+      ),
+    )
+    assertEquals(16_400L, engine.state.value!!.elapsedMs)
+
+    // Faster subsequent resume (50ms transit -> rawSkew = +4,050ms) tightens offset without going negative
+    val phoneEpochAtFastResume = phoneEpochAtStart + 25_000L
+    clock.epochMs = phoneEpochAtFastResume + 4_050L
+    engine.applyRemoteCommand(
+      startCommand.copy(
+        action = WatchTimerAction.START,
+        session = startCommand.session.copy(
+          updatedAtEpochMs = phoneEpochAtFastResume,
+          isRunning = true,
+          elapsedMs = 20_000L,
+        ),
+      ),
+    )
+    assertEquals(20_000L, engine.state.value!!.elapsedMs)
+  }
+
+  @Test
+  fun calibratesWatchBehindClockSkewAndCompensatesResumeDelay() {
+    // Watch clock is 3,000ms behind phone clock
+    val phoneEpochAtStart = 1_700_000_000_000L
+    val clock = FakeClock(realtimeMs = 10_000L, epochMs = phoneEpochAtStart - 2_900L) // +100ms transit
+    val engine = BrewTimerEngine(BrewHapticEngine(RecordingPerformer()), clock)
+
+    val startCommand = WatchCommandPayload(
+      schemaVersion = WATCH_CONTRACT_VERSION,
+      action = WatchTimerAction.START,
+      session = WatchSessionState(
+        schemaVersion = WATCH_CONTRACT_VERSION,
+        sessionId = "skew-behind-1",
+        origin = WatchCommandOrigin.PHONE,
+        updatedAtEpochMs = phoneEpochAtStart,
+        mode = WatchBrewMode.FREE_BREW,
+        isRunning = true,
+        isFinished = false,
+        elapsedMs = 0L,
+        recipe = sampleRecipe,
+      ),
+    )
+
+    engine.applyRemoteCommand(startCommand)
+    assertEquals(0L, engine.state.value!!.elapsedMs)
+
+    // Delayed resume (+2,000ms transit -> rawSkew = -1,000ms, calibrated = -2,900ms -> +1,900ms)
+    val phoneEpochAtResume = phoneEpochAtStart + 10_000L
+    clock.epochMs = phoneEpochAtResume - 1_000L
+    engine.applyRemoteCommand(
+      startCommand.copy(
+        action = WatchTimerAction.START,
+        session = startCommand.session.copy(
+          updatedAtEpochMs = phoneEpochAtResume,
+          isRunning = true,
+          elapsedMs = 10_000L,
+        ),
+      ),
+    )
+    assertEquals(11_900L, engine.state.value!!.elapsedMs)
+  }
 }
