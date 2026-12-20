@@ -178,6 +178,7 @@ fun ActiveBrewScreen(
                 stage = state.currentStage,
                 recipe = state.recipe,
                 elapsedSeconds = displaySeconds,
+                nextStage = state.nextStage,
               )
               Text(
                 text = buildTargetReadoutAnnotatedString(
@@ -220,11 +221,11 @@ fun ActiveBrewScreen(
               val nextText = state.nextStage?.let { "Next: ${it.name}" }
                 ?: state.currentStage?.instruction
                 ?: ""
-              if (nextText.isNotEmpty()) {
+              if (nextText.isNotBlank()) {
                 Text(
                   text = nextText,
                   modifier = Modifier.padding(horizontal = if (compactViewport) 6.dp else 8.dp),
-                  color = BrewLogWearColors.ForegroundMuted,
+                  color = BrewLogWearColors.ForegroundSecondary,
                   style = dialFontPaddingStyle.copy(
                     fontSize = 11.sp,
                     lineHeight = 13.sp,
@@ -322,6 +323,7 @@ fun ActiveBrewScreen(
               stage = activeStage,
               recipe = state.recipe,
               elapsedSeconds = displaySeconds,
+              nextStage = state.nextStage,
             )
             item(key = "current_step_header") {
               ListSubHeader(
@@ -346,6 +348,7 @@ fun ActiveBrewScreen(
                 stage = activeStage,
                 stageIndex = state.currentStageIndex,
                 targetSecond = activeTargetSecond,
+                hasNextStage = state.nextStage != null,
                 weightUnit = state.weightUnit,
                 transformation = SurfaceTransformation(transformationSpec),
                 modifier = Modifier
@@ -749,16 +752,21 @@ internal fun resolveGuidedStepTargetSecond(
   stage: WatchStage?,
   recipe: WatchRecipe,
   elapsedSeconds: Int,
+  nextStage: WatchStage? = null,
 ): Int? {
   if (stage != null && stage.durationSeconds > 0) {
     val stageEnd = stage.startSecond + stage.durationSeconds
-    return if (elapsedSeconds >= stageEnd && recipe.totalTimeSeconds > stageEnd) {
-      recipe.totalTimeSeconds
-    } else {
-      stageEnd
+    if (elapsedSeconds >= stageEnd) {
+      if (nextStage != null && nextStage.startSecond > stageEnd) {
+        return nextStage.startSecond
+      }
+      if (nextStage == null && recipe.totalTimeSeconds > stageEnd) {
+        return recipe.totalTimeSeconds
+      }
     }
+    return stageEnd
   }
-  return recipe.totalTimeSeconds.takeIf { it > 0 }
+  return nextStage?.startSecond?.takeIf { it > 0 } ?: recipe.totalTimeSeconds.takeIf { it > 0 }
 }
 
 internal fun resolveStageTimelineStatus(
@@ -776,11 +784,13 @@ internal fun resolveStageTimelineStatus(
 internal fun formatGuidedStepWindow(
   stage: WatchStage,
   targetSecond: Int?,
+  hasNextStage: Boolean = false,
 ): String {
   val stageEnd = stage.startSecond + maxOf(0, stage.durationSeconds)
   val base = "${formatTimerClock(stage.startSecond)} - ${formatTimerClock(stageEnd)} (${maxOf(0, stage.durationSeconds)}s)"
   return if (targetSecond != null && targetSecond > stageEnd) {
-    "$base · Finish by ${formatTimerClock(targetSecond)}"
+    val suffix = if (hasNextStage) "Next at" else "Finish by"
+    "$base · $suffix ${formatTimerClock(targetSecond)}"
   } else {
     base
   }
@@ -810,6 +820,7 @@ private fun GuidedCurrentStepCard(
   stage: WatchStage,
   stageIndex: Int,
   targetSecond: Int?,
+  hasNextStage: Boolean,
   weightUnit: com.brewlog.app.model.WatchWeightUnit,
   transformation: SurfaceTransformation,
   modifier: Modifier = Modifier,
@@ -853,7 +864,7 @@ private fun GuidedCurrentStepCard(
       }
 
       Text(
-        text = formatGuidedStepWindow(stage, targetSecond),
+        text = formatGuidedStepWindow(stage, targetSecond, hasNextStage = hasNextStage),
         color = BrewLogWearColors.ForegroundSecondary,
         style = BrewLogWearColors.TimerNumeralStyle.copy(
           fontSize = 11.5.sp,
@@ -892,13 +903,12 @@ private fun GuidedStageRow(
   }
   val titleColor = when (status) {
     StageTimelineStatus.ACTIVE -> BrewLogWearColors.Accent
-    StageTimelineStatus.PAST -> BrewLogWearColors.ForegroundMuted
+    StageTimelineStatus.PAST -> BrewLogWearColors.ForegroundSecondary
     StageTimelineStatus.UPCOMING -> BrewLogWearColors.Foreground
   }
   val weightColor = when (status) {
     StageTimelineStatus.ACTIVE -> BrewLogWearColors.Accent
-    StageTimelineStatus.PAST -> BrewLogWearColors.ForegroundMuted
-    StageTimelineStatus.UPCOMING -> BrewLogWearColors.ForegroundSecondary
+    StageTimelineStatus.PAST, StageTimelineStatus.UPCOMING -> BrewLogWearColors.ForegroundSecondary
   }
   val stageEnd = stage.startSecond + maxOf(0, stage.durationSeconds)
 
@@ -951,11 +961,7 @@ private fun GuidedStageRow(
       ) {
         Text(
           text = "${formatTimerClock(stage.startSecond)} - ${formatTimerClock(stageEnd)}",
-          color = if (status == StageTimelineStatus.PAST) {
-            BrewLogWearColors.ForegroundMuted
-          } else {
-            BrewLogWearColors.ForegroundSecondary
-          },
+          color = BrewLogWearColors.ForegroundSecondary,
           style = BrewLogWearColors.TimerNumeralStyle.copy(
             fontSize = 11.sp,
             fontWeight = FontWeight.Normal,
@@ -1043,12 +1049,13 @@ private fun AmbientActiveBrewFace(
           stage = state.currentStage,
           recipe = state.recipe,
           elapsedSeconds = displaySeconds,
+          nextStage = state.nextStage,
         )
         Text(
           text = buildTargetReadoutAnnotatedString(
             weightText = formatWatchWeight(targetGrams, state.weightUnit),
             targetSecond = targetSecond,
-            primaryColor = BrewLogWearColors.ForegroundMuted,
+            primaryColor = BrewLogWearColors.ForegroundSecondary,
             mutedColor = BrewLogWearColors.AmbientAccent,
           ),
           style = BrewLogWearColors.TimerNumeralStyle.copy(

@@ -19,7 +19,7 @@ object BrewLogWearColors {
   val PanelBorder = Color(0xFF2E2925)
   val Accent = Color(0xFFD97736)
   val AccentSurface = Color(0xFF261A12)
-  val AmbientAccent = Color(0xFF8A522B)
+  val AmbientAccent = Color(0xFFB87042)
   val Foreground = Color(0xFFF5F0EB)
   val ForegroundSecondary = Color(0xFFA8A29E)
   val ForegroundMuted = Color(0xFF78716C)

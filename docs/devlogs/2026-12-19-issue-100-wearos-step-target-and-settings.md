@@ -37,17 +37,19 @@ This change updates the Wear OS app to surface `{weight} by {MM:SS}` on both the
 
 - **Gradle Build & Unit Tests (`./apps/wearos/gradlew -p apps/wearos :app:assembleDebug :app:testDebugUnitTest`):**
   - `BUILD SUCCESSFUL`
-  - XML report totals: **49 tests, 0 failures, 0 errors, 0 skipped**:
+  - XML report totals: **53 tests, 0 failures, 0 errors, 0 skipped**:
     - `RecipeRepositoryTest`: 4/4
     - `PhoneSyncCoordinatorTest`: 10/10
     - `BrewHapticEngineTest`: 3/3 (including new `respectsInitialEnabledStateAndNotifiesPersistenceCallback`)
     - `WatchContractModelsTest`: 3/3
     - `BrewTimerForegroundServiceTest`: 3/3
-    - `BrewTimerEngineTest`: 8/8 (including new watch-ahead and watch-behind clock-skew calibration tests)
-    - `WearScreensTest`: 18/18 (covering Outfit `tnum` + `FontWeight.Normal` typography, `SettingsScreen` toggle, `HomeScreen` `Settings` row for On/Off and scroll-to-top after active session clears, `resolveGuidedStepTargetSecond` / `formatGuidedStepWindow` / `resolveStageTimelineStatus`, active/ambient target color assertions, `targetSecond = null` omission, `227dp` Guided Recipe dial + `Reset` -> `Current Step` -> `Stages` ordering & badge pairing, post-final-stage tail UI, and `192dp` paused `Next:` suppression + imperial `10.6 oz by 02:00` + ambient + blank instruction)
+    - `BrewTimerEngineTest`: 11/11 (including watch-ahead/behind clock-skew calibration, repeated `START(0)` preserving tighter skew, delayed start tightening on faster packet, and uncalibrated mid-stage join fallback)
+    - `WearScreensTest`: 19/19 (covering Outfit `tnum` + `FontWeight.Normal` typography, WCAG AA contrast checks, `SettingsScreen` toggle, `HomeScreen` `Settings` row for On/Off and scroll-to-top after active session clears, `PreBrewScreen` `192dp` imperial summary wrap, `resolveGuidedStepTargetSecond` / `formatGuidedStepWindow` including inter-stage gaps / `resolveStageTimelineStatus`, active/ambient target color assertions, `targetSecond = null` omission, `227dp` Guided Recipe dial + `Reset` -> `Current Step` -> `Stages` ordering & badge pairing, post-final-stage tail UI, and `192dp` paused `Next:` suppression + imperial `10.6 oz by 02:00` + ambient + blank instruction)
 - **Whole-Branch Code Review Fixes:**
   - Explicitly set `fontWeight = FontWeight.Normal` on `BrewLogWearTypography.numeralExtraLarge..numeralExtraSmall` (Wear M3 defaults were `550–580`).
-  - Styled target numbers with `ForegroundMuted` (brighter than `AmbientAccent` `" by "` on `#000000`) and active target numbers with `ForegroundSecondary` (paired with `Accent` `" by "`).
+  - Styled target numbers with `ForegroundSecondary` (8.33:1 on `#000000`, brighter than `AmbientAccent` `#B87042` at 5.43:1 on `#000000`) and active target numbers with `ForegroundSecondary` (paired with `Accent` `" by "`).
+  - Raised small-text contrast tokens across `SettingsScreen` (`Off` label), `ActiveBrewScreen` `nextText`, and `PAST` stage rows to `ForegroundSecondary` (7.22:1 on `Panel`, 7.70:1 on `Canvas`).
+  - Preserved tighter `phoneClockSkewMs` on repeated `START(0)` in `BrewTimerEngine`, wrapped `PreBrewScreen` dose/water summary to 2 lines (`13.sp`) for `192dp` imperial fit, and updated `resolveGuidedStepTargetSecond` / `formatGuidedStepWindow` to target `nextStage.startSecond` (`" · Next at MM:SS"`) during non-final inter-stage gaps.
   - Tightened `WearScreensTest` assertions for ordering, paired stage badges, `192dp` paused `"Next:"` suppression, blank instruction, post-final-stage tail UI, null target, and `HomeScreen` `"Haptics: Off"`.
 - **Emulator Visual Verification (`Wear_OS_XL_Round` / `emulator-5554`, `480x480` @ `320dpi`):**
   - Installed `app-debug.apk` explicitly with `adb -s emulator-5554`.

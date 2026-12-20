@@ -553,6 +553,14 @@ class WearScreensTest {
     assertEquals(45, resolveGuidedStepTargetSecond(bloom, customRecipe, elapsedSeconds = 18))
     assertEquals("00:00 - 00:45 (45s)", formatGuidedStepWindow(bloom, 45))
 
+    // Non-final inter-stage gap targets nextStage.startSecond instead of totalTimeSeconds
+    val gappedNext = mainPour.copy(startSecond = 60)
+    assertEquals(60, resolveGuidedStepTargetSecond(bloom, customRecipe, elapsedSeconds = 50, nextStage = gappedNext))
+    assertEquals(
+      "00:00 - 00:45 (45s) · Next at 01:00",
+      formatGuidedStepWindow(bloom, 60, hasNextStage = true),
+    )
+
     assertEquals(180, resolveGuidedStepTargetSecond(mainPour, customRecipe, elapsedSeconds = 135))
     assertEquals(
       "00:45 - 02:00 (75s) · Finish by 03:00",
@@ -792,9 +800,54 @@ class WearScreensTest {
     assertEquals(BrewLogWearColors.ForegroundSecondary, active.spanStyles[2].item.color)
 
     assertTrue(
-      "Expected ambient numeric color (${BrewLogWearColors.ForegroundMuted}) to remain brighter than AmbientAccent ' by ' (${BrewLogWearColors.AmbientAccent})",
-      BrewLogWearColors.ForegroundMuted.luminance() > BrewLogWearColors.AmbientAccent.luminance(),
+      "Expected ambient numeric color (${BrewLogWearColors.ForegroundSecondary}) to remain brighter than AmbientAccent ' by ' (${BrewLogWearColors.AmbientAccent})",
+      BrewLogWearColors.ForegroundSecondary.luminance() > BrewLogWearColors.AmbientAccent.luminance(),
     )
+
+    fun contrastRatio(fg: androidx.compose.ui.graphics.Color, bg: androidx.compose.ui.graphics.Color): Float {
+      val l1 = maxOf(fg.luminance(), bg.luminance())
+      val l2 = minOf(fg.luminance(), bg.luminance())
+      return (l1 + 0.05f) / (l2 + 0.05f)
+    }
+    assertTrue(
+      "Expected AmbientAccent on AmbientCanvas >= 4.5:1",
+      contrastRatio(BrewLogWearColors.AmbientAccent, BrewLogWearColors.AmbientCanvas) >= 4.5f,
+    )
+    assertTrue(
+      "Expected ForegroundSecondary on Panel >= 4.5:1",
+      contrastRatio(BrewLogWearColors.ForegroundSecondary, BrewLogWearColors.Panel) >= 4.5f,
+    )
+    assertTrue(
+      "Expected ForegroundSecondary on Canvas >= 4.5:1",
+      contrastRatio(BrewLogWearColors.ForegroundSecondary, BrewLogWearColors.Canvas) >= 4.5f,
+    )
+    assertTrue(
+      "Expected ForegroundSecondary on AmbientCanvas >= 4.5:1",
+      contrastRatio(BrewLogWearColors.ForegroundSecondary, BrewLogWearColors.AmbientCanvas) >= 4.5f,
+    )
+  }
+
+  @Test
+  @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
+  fun preBrewScreenImperialSummaryDisplaysFullDoseAndWaterOn192dp() {
+    val hoffmann = presetRecipe.copy(
+      name = "Ultimate V60",
+      coffeeDoseGrams = 30.0,
+      waterAmountGrams = 500.0,
+    )
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        PreBrewScreen(
+          recipe = hoffmann,
+          weightUnit = WatchWeightUnit.IMPERIAL,
+          temperatureUnit = WatchTempUnit.FAHRENHEIT,
+          onStartBrew = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("1.1 oz dose • 17.6 oz water").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Start Brew").assertIsDisplayed()
   }
 
   @Test

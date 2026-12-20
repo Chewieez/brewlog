@@ -79,7 +79,7 @@ fun SettingsScreen(
             checkedThumbIconColor = BrewLogWearColors.Accent,
             uncheckedContainerColor = BrewLogWearColors.Panel,
             uncheckedContentColor = BrewLogWearColors.ForegroundSecondary,
-            uncheckedSecondaryContentColor = BrewLogWearColors.ForegroundMuted,
+            uncheckedSecondaryContentColor = BrewLogWearColors.ForegroundSecondary,
             uncheckedTrackColor = BrewLogWearColors.PanelBorder,
             uncheckedThumbColor = BrewLogWearColors.ForegroundSecondary,
           ),

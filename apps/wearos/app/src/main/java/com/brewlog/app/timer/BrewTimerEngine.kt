@@ -267,7 +267,8 @@ class BrewTimerEngine(
       val deltaMs = if (remoteSession.isRunning && !remoteSession.isFinished) {
         val existingSkew = phoneClockSkewMs
         if (isFreshStart) {
-          phoneClockSkewMs = rawSkewMs
+          // On a delayed first START(0), lag folds into phoneClockSkewMs until a faster packet tightens it.
+          phoneClockSkewMs = if (existingSkew != null) minOf(existingSkew, rawSkewMs) else rawSkewMs
           0L
         } else if (existingSkew != null) {
           val calibratedSkew = minOf(existingSkew, rawSkewMs)
