@@ -183,19 +183,17 @@ class WearScreensTest {
       BrewLogWearTheme {
         ActiveBrewScreen(
           state = recipeState,
-          hapticsEnabled = true,
           isAmbient = isAmbient,
           onPauseResume = {},
           onReset = {},
           onSplit = {},
           onFinish = {},
-          onToggleHaptics = {},
         )
       }
     }
 
     composeTestRule.onNodeWithText("00:45").assertIsDisplayed()
-    composeTestRule.onNodeWithText("-> 300g").assertIsDisplayed()
+    composeTestRule.onNodeWithText("300g by 02:00").assertIsDisplayed()
     composeTestRule.onNodeWithText("Pause").assertIsDisplayed()
 
     composeTestRule.runOnUiThread {
@@ -205,7 +203,7 @@ class WearScreensTest {
 
     composeTestRule.onNodeWithTag("active_brew_ambient_root").assertIsDisplayed()
     composeTestRule.onNodeWithText("00:45").assertIsDisplayed()
-    composeTestRule.onNodeWithText("-> 300g").assertIsDisplayed()
+    composeTestRule.onNodeWithText("300g by 02:00").assertIsDisplayed()
     composeTestRule.onNodeWithText("Pause").assertDoesNotExist()
   }
 
@@ -237,13 +235,11 @@ class WearScreensTest {
       BrewLogWearTheme {
         ActiveBrewScreen(
           state = baseRecipeState.copy(isRunning = isRunning),
-          hapticsEnabled = true,
           isAmbient = false,
           onPauseResume = { isRunning = !isRunning },
           onReset = {},
           onSplit = {},
           onFinish = { finished = true },
-          onToggleHaptics = {},
         )
       }
     }
@@ -287,13 +283,11 @@ class WearScreensTest {
       BrewLogWearTheme {
         ActiveBrewScreen(
           state = baseFreeState.copy(isRunning = isRunning),
-          hapticsEnabled = true,
           isAmbient = false,
           onPauseResume = { isRunning = !isRunning },
           onReset = {},
           onSplit = { splitCount++ },
           onFinish = { finished = true },
-          onToggleHaptics = {},
         )
       }
     }
@@ -313,8 +307,7 @@ class WearScreensTest {
 
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Reset"))
     composeTestRule.onNodeWithText("Reset").assertIsDisplayed()
-    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Haptics"))
-    composeTestRule.onNodeWithText("Haptics").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Haptics").assertDoesNotExist()
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("#1"))
     composeTestRule.onNodeWithText("#1").assertIsDisplayed()
 
@@ -363,13 +356,11 @@ class WearScreensTest {
               customRecipe
             },
           ),
-          hapticsEnabled = true,
           isAmbient = false,
           onPauseResume = {},
           onReset = {},
           onSplit = {},
           onFinish = {},
-          onToggleHaptics = {},
         )
       }
     }
@@ -545,5 +536,150 @@ class WearScreensTest {
 
     assertEquals(false, enabled)
     composeTestRule.onNodeWithText("Off").assertIsDisplayed()
+  }
+
+  @Test
+  fun resolveGuidedStepTargetSecondAndWindowHandleStandardTailAndZeroDurationStages() {
+    val bloom = customRecipe.stages[0]
+    val mainPour = customRecipe.stages[1]
+
+    assertEquals(45, resolveGuidedStepTargetSecond(bloom, customRecipe, elapsedSeconds = 18))
+    assertEquals("00:00 - 00:45 (45s)", formatGuidedStepWindow(bloom, 45))
+
+    assertEquals(180, resolveGuidedStepTargetSecond(mainPour, customRecipe, elapsedSeconds = 135))
+    assertEquals(
+      "00:45 - 02:00 (75s) · Finish by 03:00",
+      formatGuidedStepWindow(mainPour, 180),
+    )
+
+    val zeroDuration = bloom.copy(durationSeconds = 0)
+    assertEquals(180, resolveGuidedStepTargetSecond(zeroDuration, customRecipe, elapsedSeconds = 10))
+    assertEquals(null, resolveGuidedStepTargetSecond(null, customRecipe.copy(totalTimeSeconds = 0), elapsedSeconds = 0))
+  }
+
+  @Test
+  fun resolveStageTimelineStatusKeepsCurrentStageActiveUntilFinished() {
+    assertEquals(StageTimelineStatus.PAST, resolveStageTimelineStatus(index = 0, currentStageIndex = 1, isFinished = false))
+    assertEquals(StageTimelineStatus.ACTIVE, resolveStageTimelineStatus(index = 1, currentStageIndex = 1, isFinished = false))
+    assertEquals(StageTimelineStatus.UPCOMING, resolveStageTimelineStatus(index = 2, currentStageIndex = 1, isFinished = false))
+    assertEquals(StageTimelineStatus.PAST, resolveStageTimelineStatus(index = 1, currentStageIndex = 1, isFinished = true))
+  }
+
+  @Test
+  fun activeBrewScreenRecipeModeShowsStepTargetAndDetailsBelowResetOn227dp() {
+    val threeStageRecipe = customRecipe.copy(
+      stages = listOf(
+        WatchStage("s1", "Bloom", 0, 45, 50.0, "Pour 50g", "bloom"),
+        WatchStage("s2", "Main Pour", 45, 75, 300.0, "Pour gently in concentric circles to 300g.", "pour"),
+        WatchStage("s3", "Drawdown", 120, 60, 300.0, "Let bed drain flat.", "drawdown"),
+      ),
+    )
+    val state = BrewTimerUiState(
+      sessionId = "recipe-details-227",
+      isPhoneLinkedSession = false,
+      mode = WatchBrewMode.RECIPE,
+      recipe = threeStageRecipe,
+      isRunning = true,
+      isFinished = false,
+      elapsedMs = 60_000L,
+      elapsedSeconds = 60,
+      remainingSeconds = 120,
+      currentStageIndex = 1,
+      currentStage = threeStageRecipe.stages[1],
+      nextStage = threeStageRecipe.stages[2],
+      stageProgress = 0.2f,
+      totalProgress = 0.33f,
+      splits = emptyList(),
+      weightUnit = WatchWeightUnit.METRIC,
+      temperatureUnit = WatchTempUnit.CELSIUS,
+    )
+
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        ActiveBrewScreen(
+          state = state,
+          isAmbient = false,
+          onPauseResume = {},
+          onReset = {},
+          onSplit = {},
+          onFinish = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("2/3 • Main Pour").assertIsDisplayed()
+    composeTestRule.onNodeWithText("01:00").assertIsDisplayed()
+    composeTestRule.onNodeWithText("300g by 02:00").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Next: Drawdown").assertIsDisplayed()
+
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Reset"))
+    composeTestRule.onNodeWithText("Reset").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Haptics").assertDoesNotExist()
+
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Current Step"))
+    composeTestRule.onNodeWithText("Current Step").assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Pour gently in concentric circles to 300g."))
+    composeTestRule.onNodeWithText("Pour gently in concentric circles to 300g.").assertIsDisplayed()
+
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Stages (2/3)"))
+    composeTestRule.onNodeWithText("Stages (2/3)").assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Done"))
+    composeTestRule.onNodeWithText("Done").assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Now"))
+    composeTestRule.onNodeWithText("Now").assertIsDisplayed()
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("3. Drawdown"))
+    composeTestRule.onNodeWithText("3. Drawdown").assertIsDisplayed()
+  }
+
+  @Test
+  @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
+  fun activeBrewScreenPausedRecipeAndImperialTargetsFitOn192dp() {
+    var isAmbient by mutableStateOf(false)
+    val blankInstructionStage = customRecipe.stages[1].copy(instruction = "")
+    val recipe = customRecipe.copy(stages = listOf(customRecipe.stages[0], blankInstructionStage))
+    val state = BrewTimerUiState(
+      sessionId = "recipe-imperial-192",
+      isPhoneLinkedSession = false,
+      mode = WatchBrewMode.RECIPE,
+      recipe = recipe,
+      isRunning = false,
+      isFinished = false,
+      elapsedMs = 60_000L,
+      elapsedSeconds = 60,
+      remainingSeconds = 120,
+      currentStageIndex = 1,
+      currentStage = blankInstructionStage,
+      nextStage = null,
+      stageProgress = 0.2f,
+      totalProgress = 0.33f,
+      splits = emptyList(),
+      weightUnit = WatchWeightUnit.IMPERIAL,
+      temperatureUnit = WatchTempUnit.FAHRENHEIT,
+    )
+
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        ActiveBrewScreen(
+          state = state,
+          isAmbient = isAmbient,
+          onPauseResume = {},
+          onReset = {},
+          onSplit = {},
+          onFinish = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("10.6 oz by 02:00").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Resume").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Finish").assertIsDisplayed()
+
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Current Step"))
+    composeTestRule.onNodeWithText("Current Step").assertIsDisplayed()
+
+    composeTestRule.runOnUiThread { isAmbient = true }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("active_brew_ambient_root").assertIsDisplayed()
+    composeTestRule.onNodeWithText("10.6 oz by 02:00").assertIsDisplayed()
   }
 }

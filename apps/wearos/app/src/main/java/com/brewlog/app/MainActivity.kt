@@ -233,7 +233,6 @@ class MainActivity : ComponentActivity() {
               if (currentState != null) {
                 ActiveBrewScreen(
                   state = currentState,
-                  hapticsEnabled = hapticsEnabled,
                   isAmbient = isAmbient,
                   onPauseResume = {
                     if (currentState.isRunning) {
@@ -251,9 +250,6 @@ class MainActivity : ComponentActivity() {
                   onFinish = {
                     app.phoneSyncCoordinator.finishFromWatch()
                     BrewTimerForegroundService.stop(this@MainActivity)
-                  },
-                  onToggleHaptics = { enabled ->
-                    app.hapticEngine.setEnabled(enabled)
                   },
                 )
               }
