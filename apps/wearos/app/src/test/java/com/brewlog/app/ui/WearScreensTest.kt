@@ -510,4 +510,29 @@ class WearScreensTest {
     composeTestRule.waitForIdle()
     assertTrue(checked)
   }
+
+  @Test
+  @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
+  fun settingsScreenTogglesHapticsBetweenOnAndOff() {
+    var enabled by mutableStateOf(true)
+
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        SettingsScreen(
+          hapticsEnabled = enabled,
+          onToggleHaptics = { enabled = it },
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("Settings").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Haptics").assertIsDisplayed()
+    composeTestRule.onNodeWithText("On").assertIsDisplayed()
+
+    composeTestRule.onNodeWithText("Haptics").performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(false, enabled)
+    composeTestRule.onNodeWithText("Off").assertIsDisplayed()
+  }
 }
