@@ -710,7 +710,7 @@ class WearScreensTest {
     }
 
     composeTestRule.onNodeWithText("10.6 oz by 02:00").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Next: Drawdown").assertDoesNotExist()
+    composeTestRule.onNodeWithText("Next: Drawdown").assertIsDisplayed()
     composeTestRule.onNodeWithText("Resume").assertIsDisplayed()
     composeTestRule.onNodeWithText("Finish").assertIsDisplayed()
 

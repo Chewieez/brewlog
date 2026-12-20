@@ -80,14 +80,14 @@ Add a pure internal helper `resolveGuidedStepTargetSecond(stage: WatchStage?, re
 
 ### 3. Dial Hero (`ActiveBrewScreen.kt` — `active_dial_hero`)
 In `WatchBrewMode.RECIPE`:
-- **Stage header:** Keep 1-line with ellipsis (`"${state.currentStageIndex + 1}/$totalStages • $stageName"`, `12.sp`, `maxLines = 1`), preserving fixed vertical dial geometry on `192dp`.
-- **Count-up clock:** `formatTimerClock(displaySeconds)` in `TimerNumeralStyle` (`Outfit` Regular `400`, `tnum`), `32.sp` on `compactViewport` (`<210dp`) and `40.sp` on `227dp`+.
+- **Stage header:** Keep 1-line with ellipsis (`"${state.currentStageIndex + 1}/$totalStages • $stageName"`, `11.sp` / `38.dp` horizontal inset on `compactViewport`, `12.sp` / `28.dp` on `227dp`+, `maxLines = 1`), preserving clearance inside the inner total-progress arc on `192dp`.
+- **Count-up clock:** `formatTimerClock(displaySeconds)` in `TimerNumeralStyle` (`Outfit` Regular `400`, `tnum`), `30.sp` inside an unclipped `24.dp` slot (`wrapContentHeight(unbounded = true)`) on `compactViewport` (`<210dp`) and `40.sp` on `227dp`+.
 - **Target readout row (replaces `-> {weight}`):**
   - Render `{weight} by {MM:SS}` when `resolveGuidedStepTargetSecond(...)` returns a non-null timestamp, or `{weight}` alone if no target timestamp exists.
   - Format with an `AnnotatedString` (`buildTargetReadoutAnnotatedString`) where `{weight}` and `{MM:SS}` use `valueColor = BrewLogWearColors.ForegroundSecondary` (`FontWeight.SemiBold`) and `" by "` uses `separatorColor = BrewLogWearColors.Accent` (`FontWeight.Normal`), keeping tabular numerals (`tnum`).
-  - Font size: `13.5.sp` on `192dp`, `15.sp` on `227dp`+, `maxLines = 1`, `TextOverflow.Ellipsis` (safely fits worst-case imperial widths such as `10.6 oz by 01:15` inside the `153dp` inner bezel chord on `192dp`).
+  - Font size: `12.5.sp` on `192dp`, `15.sp` on `227dp`+, `maxLines = 1`, `TextOverflow.Ellipsis` (safely fits worst-case imperial widths such as `10.6 oz by 01:15` inside the `153dp` inner bezel chord on `192dp`).
 - **Secondary line (`Next:` / instruction):**
-  - Kept on `227dp`+ and when `192dp` is running or at `00:00`, hidden only on `192dp` when paused (`!state.isRunning && state.elapsedMs > 0L`) so `Resume` + `Finish` fit cleanly without sacrificing the `{weight} by {MM:SS}` target row.
+  - Always reserved and displayed when non-blank (`12.dp` on `192dp`, `13.dp` on `227dp`+), including when paused on `192dp`, so there is no blank band or vertical button shift between running and paused states.
   - Shows `state.nextStage?.let { "Next: ${it.name}" } ?: state.currentStage?.instruction ?: ""`.
 - **Free Brew mode:** Unchanged behavior (renders split count/interval), styled with `TimerNumeralStyle` (`Outfit` + `tnum`).
 
