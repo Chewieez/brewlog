@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.font.FontWeight
+import androidx.wear.compose.material3.MaterialTheme
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -26,6 +28,7 @@ import com.brewlog.app.model.WatchSplit
 import com.brewlog.app.model.WatchStage
 import com.brewlog.app.model.WatchTempUnit
 import com.brewlog.app.model.WatchWeightUnit
+import com.brewlog.app.theme.BrewLogWearColors
 import com.brewlog.app.theme.BrewLogWearTheme
 import com.brewlog.app.timer.BrewTimerUiState
 import org.junit.Assert.assertEquals
@@ -479,5 +482,32 @@ class WearScreensTest {
     val intoSecondStage = computeDialSweepAngles(recipeState, 45_750L)
     assertEquals(3.6f, intoSecondStage.primarySweepDegrees, 0.01f)
     assertEquals(45.75f / 180f, intoSecondStage.totalProgress ?: 0f, 0.001f)
+  }
+
+  @Test
+  fun wearThemeUsesOutfitTabularNumeralsInsteadOfJetBrainsMono() {
+    assertEquals(BrewLogWearColors.OutfitFontFamily, BrewLogWearColors.TimerNumeralStyle.fontFamily)
+    assertEquals("tnum", BrewLogWearColors.TimerNumeralStyle.fontFeatureSettings)
+    assertEquals(FontWeight.Normal, BrewLogWearColors.TimerNumeralStyle.fontWeight)
+
+    var checked = false
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        val typo = MaterialTheme.typography
+        assertEquals(BrewLogWearColors.OutfitFontFamily, typo.numeralExtraLarge.fontFamily)
+        assertEquals("tnum", typo.numeralExtraLarge.fontFeatureSettings)
+        assertEquals(BrewLogWearColors.OutfitFontFamily, typo.numeralLarge.fontFamily)
+        assertEquals("tnum", typo.numeralLarge.fontFeatureSettings)
+        assertEquals(BrewLogWearColors.OutfitFontFamily, typo.numeralMedium.fontFamily)
+        assertEquals("tnum", typo.numeralMedium.fontFeatureSettings)
+        assertEquals(BrewLogWearColors.OutfitFontFamily, typo.numeralSmall.fontFamily)
+        assertEquals("tnum", typo.numeralSmall.fontFeatureSettings)
+        assertEquals(BrewLogWearColors.OutfitFontFamily, typo.numeralExtraSmall.fontFamily)
+        assertEquals("tnum", typo.numeralExtraSmall.fontFeatureSettings)
+        checked = true
+      }
+    }
+    composeTestRule.waitForIdle()
+    assertTrue(checked)
   }
 }

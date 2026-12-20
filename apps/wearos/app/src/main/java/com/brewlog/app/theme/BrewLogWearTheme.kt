@@ -40,9 +40,9 @@ object BrewLogWearColors {
   )
 
   val TimerNumeralStyle = TextStyle(
-    fontFamily = JetBrainsMonoFontFamily,
+    fontFamily = OutfitFontFamily,
     fontFeatureSettings = "tnum",
-    fontWeight = FontWeight.Bold,
+    fontWeight = FontWeight.Normal,
   )
 }
 
@@ -62,23 +62,23 @@ private val BrewLogWearTypography = Typography().let { base ->
     bodySmall = base.bodySmall.copy(fontFamily = BrewLogWearColors.OutfitFontFamily),
     bodyExtraSmall = base.bodyExtraSmall.copy(fontFamily = BrewLogWearColors.OutfitFontFamily),
     numeralExtraLarge = base.numeralExtraLarge.copy(
-      fontFamily = BrewLogWearColors.JetBrainsMonoFontFamily,
+      fontFamily = BrewLogWearColors.OutfitFontFamily,
       fontFeatureSettings = "tnum",
     ),
     numeralLarge = base.numeralLarge.copy(
-      fontFamily = BrewLogWearColors.JetBrainsMonoFontFamily,
+      fontFamily = BrewLogWearColors.OutfitFontFamily,
       fontFeatureSettings = "tnum",
     ),
     numeralMedium = base.numeralMedium.copy(
-      fontFamily = BrewLogWearColors.JetBrainsMonoFontFamily,
+      fontFamily = BrewLogWearColors.OutfitFontFamily,
       fontFeatureSettings = "tnum",
     ),
     numeralSmall = base.numeralSmall.copy(
-      fontFamily = BrewLogWearColors.JetBrainsMonoFontFamily,
+      fontFamily = BrewLogWearColors.OutfitFontFamily,
       fontFeatureSettings = "tnum",
     ),
     numeralExtraSmall = base.numeralExtraSmall.copy(
-      fontFamily = BrewLogWearColors.JetBrainsMonoFontFamily,
+      fontFamily = BrewLogWearColors.OutfitFontFamily,
       fontFeatureSettings = "tnum",
     ),
   )
