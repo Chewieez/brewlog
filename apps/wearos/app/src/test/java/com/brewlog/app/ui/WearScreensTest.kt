@@ -147,7 +147,7 @@ class WearScreensTest {
     }
 
     composeTestRule.onNodeWithText("Morning V60").assertIsDisplayed()
-    composeTestRule.onNodeWithText("18g / 300g").assertIsDisplayed()
+    composeTestRule.onNodeWithText("18g dose • 300g water").assertIsDisplayed()
     composeTestRule.onNodeWithText("Start Brew").assertIsDisplayed().performClick()
     assertTrue(started)
 
