@@ -37,14 +37,14 @@ This change updates the Wear OS app to surface `{weight} by {MM:SS}` on both the
 
 - **Gradle Build & Unit Tests (`./apps/wearos/gradlew -p apps/wearos :app:assembleDebug :app:testDebugUnitTest`):**
   - `BUILD SUCCESSFUL`
-  - XML report totals: **55 tests, 0 failures, 0 errors, 0 skipped**:
+  - XML report totals: **57 tests, 0 failures, 0 errors, 0 skipped**:
     - `RecipeRepositoryTest`: 4/4
     - `PhoneSyncCoordinatorTest`: 10/10
     - `BrewHapticEngineTest`: 3/3 (including `respectsInitialEnabledStateAndNotifiesPersistenceCallback` and idempotent `setEnabled` guard)
     - `WatchContractModelsTest`: 3/3
     - `BrewTimerForegroundServiceTest`: 3/3
     - `BrewTimerEngineTest`: 11/11 (including watch-ahead/behind clock-skew calibration, repeated `START(0)` preserving tighter skew, delayed start tightening on faster packet, and uncalibrated mid-stage join fallback)
-    - `WearScreensTest`: 21/21 (covering Outfit `tnum` + `FontWeight.Normal` typography, WCAG AA contrast checks, `SettingsScreen` toggle, `HomeScreen` `Settings` row for On/Off, scroll-to-top after active session clears, scroll preservation when session is unchanged, `PreBrewScreen` `192dp` imperial summary wrap, whitespace-only dial instruction omission, `resolveGuidedStepTargetSecond` / `formatGuidedStepWindow` including inter-stage gaps / `resolveStageTimelineStatus`, active/ambient target color assertions, `targetSecond = null` omission, `227dp` Guided Recipe dial + `Reset` -> `Current Step` -> `Stages` ordering & badge pairing, post-final-stage tail UI, and `192dp` paused `Next:` suppression + imperial `10.6 oz by 02:00` + ambient + blank instruction)
+    - `WearScreensTest`: 23/23 (covering Outfit `tnum` + `FontWeight.Normal` typography, WCAG AA contrast checks, `SettingsScreen` toggle, `HomeScreen` `Settings` row for On/Off, scroll-to-top after active session clears, scroll preservation when session is unchanged, `PreBrewScreen` `192dp` imperial summary wrap, whitespace-only dial instruction omission, `resolveGuidedStepTargetSecond` / `formatGuidedStepWindow` including inter-stage gaps / `resolveStageTimelineStatus`, active/ambient target color assertions, `targetSecond = null` omission, `227dp` Guided Recipe dial + `Reset` -> `Current Step` -> `Stages` ordering & badge pairing, post-final-stage tail UI, `192dp` paused `Next:` suppression + imperial `10.6 oz by 02:00` + ambient + blank instruction, and `Pause`/`Resume` vertical-position stability on both `192dp` and `227dp`)
 - **Whole-Branch Code Review Fixes:**
   - Explicitly set `fontWeight = FontWeight.Normal` on `BrewLogWearTypography.numeralExtraLarge..numeralExtraSmall` (Wear M3 defaults were `550–580`).
   - Styled target numbers with `ForegroundSecondary` (8.33:1 on `#000000`, brighter than `AmbientAccent` `#B87042` at 5.43:1 on `#000000`) and active target numbers with `ForegroundSecondary` (paired with `Accent` `" by "`).
@@ -59,6 +59,7 @@ This change updates the Wear OS app to surface `{weight} by {MM:SS}` on both the
 - **Small Round Emulator Verification (`Wear_OS_Small_Round` / `emulator-5554`, `384x384` @ `320dpi`, `192dp`):**
   - Verified `HomeScreen`, `PreBrewScreen` (`30g dose • 500g water` single line cleanly centered), `ActiveBrewScreen` running (`1/5 • Bloom`, `60g by 00:45`, `Next: Main Pour Phase 1...`), paused (`Resume` + `Finish` comfortably inside inner ring), and below-the-fold `Reset` -> `Current Step` -> `Stages (1/5)`.
   - Bumped `compactViewport` `nextText` horizontal padding from `6.dp` to `12.dp` so long `Next:` labels clear the 60-tick ring cleanly on both sides.
+  - Reserved fixed heights on the dial for the `Next:` line (`13.dp`) and secondary action slot (`34.dp` on `compactViewport`, `36.dp` otherwise) so toggling `Pause` -> `Resume` (and showing `Finish`) no longer shifts the primary button vertically; re-verified live on `Wear_OS_Small_Round` (`emulator-5554`).
 - **Physical Watch Verification (`SM_L705U`, `192.168.68.91:39339`):**
   - Signed with the matching mobile debug keystore (`apps/mobile/android/app/debug.keystore`, `SHA-256: fac61745...33b9c`) so Wearable DataLayer sync works bidirectionally with the phone app.
   - Fixed `HomeScreen` scroll drift after stopping a phone-started timer by scrolling `TransformingLazyColumn` back to index `0` when an active session clears (`rememberSaveable` + `LaunchedEffect`), preserving browse scroll position when returning from `PreBrewScreen` or `SettingsScreen`.

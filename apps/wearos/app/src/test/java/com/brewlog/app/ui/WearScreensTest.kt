@@ -994,4 +994,103 @@ class WearScreensTest {
     composeTestRule.onNodeWithText("   ").assertDoesNotExist()
     composeTestRule.onNodeWithText("300g by 02:00").assertIsDisplayed()
   }
+
+  @Test
+  @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
+  fun activeBrewScreenPrimaryButtonPositionDoesNotShiftBetweenRunningAndPausedOn192dp() {
+    var isRunning by mutableStateOf(true)
+    val state = BrewTimerUiState(
+      sessionId = "recipe-stable-192",
+      isPhoneLinkedSession = false,
+      mode = WatchBrewMode.RECIPE,
+      recipe = customRecipe,
+      isRunning = true,
+      isFinished = false,
+      elapsedMs = 20_000L,
+      elapsedSeconds = 20,
+      remainingSeconds = 160,
+      currentStageIndex = 0,
+      currentStage = customRecipe.stages[0],
+      nextStage = customRecipe.stages[1],
+      stageProgress = 0.4f,
+      totalProgress = 0.11f,
+      splits = emptyList(),
+      weightUnit = WatchWeightUnit.METRIC,
+      temperatureUnit = WatchTempUnit.CELSIUS,
+    )
+
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        ActiveBrewScreen(
+          state = state.copy(isRunning = isRunning),
+          isAmbient = false,
+          onPauseResume = { isRunning = !isRunning },
+          onReset = {},
+          onSplit = {},
+          onFinish = {},
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    // Compare running <-> paused bounds after initial layout settles (avoids Robolectric's initial TransformingLazyColumn frame scaling).
+    composeTestRule.onNodeWithText("Pause").performClick()
+    composeTestRule.waitForIdle()
+    val resumeTop = composeTestRule.onNodeWithText("Resume").fetchSemanticsNode().boundsInRoot.top
+    composeTestRule.onNodeWithText("Finish").assertIsDisplayed()
+
+    composeTestRule.onNodeWithText("Resume").performClick()
+    composeTestRule.waitForIdle()
+    val pauseTop = composeTestRule.onNodeWithText("Pause").fetchSemanticsNode().boundsInRoot.top
+    assertEquals("Expected Pause/Resume vertical position to stay fixed on 192dp", resumeTop, pauseTop, 0.5f)
+  }
+
+  @Test
+  fun activeBrewScreenPrimaryButtonPositionDoesNotShiftBetweenRunningAndPausedOn227dp() {
+    var isRunning by mutableStateOf(true)
+    val state = BrewTimerUiState(
+      sessionId = "recipe-stable-227",
+      isPhoneLinkedSession = false,
+      mode = WatchBrewMode.RECIPE,
+      recipe = customRecipe,
+      isRunning = true,
+      isFinished = false,
+      elapsedMs = 20_000L,
+      elapsedSeconds = 20,
+      remainingSeconds = 160,
+      currentStageIndex = 0,
+      currentStage = customRecipe.stages[0],
+      nextStage = customRecipe.stages[1],
+      stageProgress = 0.4f,
+      totalProgress = 0.11f,
+      splits = emptyList(),
+      weightUnit = WatchWeightUnit.METRIC,
+      temperatureUnit = WatchTempUnit.CELSIUS,
+    )
+
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        ActiveBrewScreen(
+          state = state.copy(isRunning = isRunning),
+          isAmbient = false,
+          onPauseResume = { isRunning = !isRunning },
+          onReset = {},
+          onSplit = {},
+          onFinish = {},
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    // Compare running <-> paused bounds after initial layout settles (avoids Robolectric's initial TransformingLazyColumn frame scaling).
+    composeTestRule.onNodeWithText("Pause").performClick()
+    composeTestRule.waitForIdle()
+    val resumeTop = composeTestRule.onNodeWithText("Resume").fetchSemanticsNode().boundsInRoot.top
+    composeTestRule.onNodeWithText("Finish").assertIsDisplayed()
+
+    composeTestRule.onNodeWithText("Resume").performClick()
+    composeTestRule.waitForIdle()
+    val pauseTop = composeTestRule.onNodeWithText("Pause").fetchSemanticsNode().boundsInRoot.top
+    assertEquals("Expected Pause/Resume vertical position to stay fixed on 227dp", resumeTop, pauseTop, 0.5f)
+  }
 }

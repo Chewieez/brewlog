@@ -217,23 +217,29 @@ fun ActiveBrewScreen(
               )
             }
 
-            if (state.mode == WatchBrewMode.RECIPE && (!compactViewport || state.isRunning || state.elapsedMs == 0L)) {
+            if (state.mode == WatchBrewMode.RECIPE) {
+              val showNextLine = !compactViewport || state.isRunning || state.elapsedMs == 0L
               val nextText = state.nextStage?.let { "Next: ${it.name}" }
                 ?: state.currentStage?.instruction
                 ?: ""
-              if (nextText.isNotBlank()) {
-                Text(
-                  text = nextText,
-                  modifier = Modifier.padding(horizontal = if (compactViewport) 12.dp else 8.dp),
-                  color = BrewLogWearColors.ForegroundSecondary,
-                  style = dialFontPaddingStyle.copy(
-                    fontSize = 11.sp,
-                    lineHeight = 13.sp,
-                  ),
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                  textAlign = TextAlign.Center,
-                )
+              Box(
+                modifier = Modifier.height(13.dp),
+                contentAlignment = Alignment.Center,
+              ) {
+                if (showNextLine && nextText.isNotBlank()) {
+                  Text(
+                    text = nextText,
+                    modifier = Modifier.padding(horizontal = if (compactViewport) 12.dp else 8.dp),
+                    color = BrewLogWearColors.ForegroundSecondary,
+                    style = dialFontPaddingStyle.copy(
+                      fontSize = 11.sp,
+                      lineHeight = 13.sp,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                  )
+                }
               }
             }
 
@@ -268,24 +274,29 @@ fun ActiveBrewScreen(
             }
 
             val secondaryWidthFraction = if (compactViewport) 0.56f else 0.52f
-            when {
-              state.mode == WatchBrewMode.FREE_BREW && state.isRunning -> {
-                Spacer(modifier = Modifier.height(4.dp))
-                SplitBrewButton(
-                  modifier = Modifier
-                    .fillMaxWidth(secondaryWidthFraction)
-                    .height(36.dp),
-                  onClick = onSplit,
-                )
-              }
-              !state.isRunning && state.elapsedMs > 0L -> {
-                Spacer(modifier = Modifier.height(4.dp))
-                FinishBrewButton(
-                  modifier = Modifier
-                    .fillMaxWidth(secondaryWidthFraction)
-                    .height(36.dp),
-                  onClick = onFinish,
-                )
+            val secondaryHeight = if (compactViewport) 34.dp else 36.dp
+            Spacer(modifier = Modifier.height(4.dp))
+            Box(
+              modifier = Modifier.height(secondaryHeight),
+              contentAlignment = Alignment.Center,
+            ) {
+              when {
+                state.mode == WatchBrewMode.FREE_BREW && state.isRunning -> {
+                  SplitBrewButton(
+                    modifier = Modifier
+                      .fillMaxWidth(secondaryWidthFraction)
+                      .height(secondaryHeight),
+                    onClick = onSplit,
+                  )
+                }
+                !state.isRunning && state.elapsedMs > 0L -> {
+                  FinishBrewButton(
+                    modifier = Modifier
+                      .fillMaxWidth(secondaryWidthFraction)
+                      .height(secondaryHeight),
+                    onClick = onFinish,
+                  )
+                }
               }
             }
           }
