@@ -55,4 +55,29 @@ class BrewHapticEngineTest {
     engine.emit(HapticCue.TAP)
     assertEquals(listOf(HapticCue.STAGE_POUR_START, HapticCue.TAP), performer.recorded)
   }
+
+  @Test
+  fun respectsInitialEnabledStateAndNotifiesPersistenceCallback() {
+    val performer = RecordingPerformer()
+    val changes = mutableListOf<Boolean>()
+    val engine = BrewHapticEngine(
+      performer = performer,
+      initialEnabled = false,
+      onEnabledChanged = { changes.add(it) },
+    )
+
+    assertFalse(engine.isEnabled.value)
+    engine.emit(HapticCue.TAP)
+    assertEquals(emptyList<HapticCue>(), performer.recorded)
+
+    engine.setEnabled(true)
+    engine.emit(HapticCue.TAP)
+    engine.setEnabled(true) // redundant call should not notify persistence callback
+    engine.setEnabled(false)
+    engine.setEnabled(false) // redundant call should not notify persistence callback
+    engine.emit(HapticCue.COUNTDOWN_TICK)
+
+    assertEquals(listOf(true, false), changes)
+    assertEquals(listOf(HapticCue.TAP), performer.recorded)
+  }
 }

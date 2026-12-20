@@ -17,6 +17,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,9 +60,19 @@ fun HomeScreen(
   onOpenActiveBrew: () -> Unit,
   onStartFreeBrew: () -> Unit,
   onSelectRecipe: (WatchRecipe) -> Unit,
+  onOpenSettings: () -> Unit,
 ) {
   val listState = rememberTransformingLazyColumnState()
   val transformationSpec = rememberTransformationSpec()
+  val hasActiveSession = activeSession != null && !activeSession.isFinished
+  var hadActiveSession by rememberSaveable { mutableStateOf(hasActiveSession) }
+
+  LaunchedEffect(hasActiveSession) {
+    if (hadActiveSession && !hasActiveSession) {
+      listState.scrollToItem(0)
+    }
+    hadActiveSession = hasActiveSession
+  }
 
   ScreenScaffold(
     scrollState = listState,
@@ -240,6 +255,42 @@ fun HomeScreen(
             transformation = SurfaceTransformation(transformationSpec),
             onClick = { onSelectRecipe(recipe) },
           )
+        }
+      }
+
+      item(key = "settings_entry") {
+        TransformingSurfaceBox(
+          transformation = SurfaceTransformation(transformationSpec),
+          containerColor = BrewLogWearColors.Panel,
+          borderColor = BrewLogWearColors.PanelBorder,
+          shape = RoundedCornerShape(18.dp),
+          contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+          onClick = onOpenSettings,
+          modifier = Modifier
+            .fillMaxWidth()
+            .transformedHeight(this, transformationSpec),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(
+              painter = painterResource(id = R.drawable.ic_settings_gear),
+              contentDescription = null,
+              tint = BrewLogWearColors.ForegroundSecondary,
+              modifier = Modifier
+                .size(18.dp)
+                .testTag("settings_gear_icon"),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+              text = "Settings",
+              color = BrewLogWearColors.Foreground,
+              fontSize = 14.sp,
+              fontWeight = FontWeight.SemiBold,
+              maxLines = 1,
+            )
+          }
         }
       }
     }

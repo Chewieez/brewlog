@@ -94,12 +94,16 @@ class AndroidHapticPerformer(context: Context) : HapticPerformer {
 
 class BrewHapticEngine(
   private val performer: HapticPerformer,
+  initialEnabled: Boolean = true,
+  private val onEnabledChanged: (Boolean) -> Unit = {},
 ) {
-  private val _isEnabled = MutableStateFlow(true)
+  private val _isEnabled = MutableStateFlow(initialEnabled)
   val isEnabled: StateFlow<Boolean> = _isEnabled.asStateFlow()
 
   fun setEnabled(enabled: Boolean) {
+    if (_isEnabled.value == enabled) return
     _isEnabled.value = enabled
+    onEnabledChanged(enabled)
   }
 
   fun emit(cue: HapticCue) {

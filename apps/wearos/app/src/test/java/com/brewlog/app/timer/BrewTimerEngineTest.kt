@@ -287,4 +287,228 @@ class BrewTimerEngineTest {
     )
     assertEquals(listOf(HapticCue.BREW_COMPLETE), performer.cues)
   }
+
+  @Test
+  fun calibratesWatchAheadClockSkewOnFreshStartAndSubsequentResume() {
+    // Watch clock is 4,000ms ahead of phone clock
+    val phoneEpochAtStart = 1_700_000_000_000L
+    val clock = FakeClock(realtimeMs = 10_000L, epochMs = phoneEpochAtStart + 4_100L) // +100ms transit
+    val engine = BrewTimerEngine(BrewHapticEngine(RecordingPerformer()), clock)
+
+    val startCommand = WatchCommandPayload(
+      schemaVersion = WATCH_CONTRACT_VERSION,
+      action = WatchTimerAction.START,
+      session = WatchSessionState(
+        schemaVersion = WATCH_CONTRACT_VERSION,
+        sessionId = "skew-ahead-1",
+        origin = WatchCommandOrigin.PHONE,
+        updatedAtEpochMs = phoneEpochAtStart,
+        mode = WatchBrewMode.FREE_BREW,
+        isRunning = true,
+        isFinished = false,
+        elapsedMs = 0L,
+        recipe = sampleRecipe,
+      ),
+    )
+
+    engine.applyRemoteCommand(startCommand)
+    assertEquals(0L, engine.state.value!!.elapsedMs)
+    assertEquals(0, engine.state.value!!.elapsedSeconds)
+
+    // Pause at 15s (watch clock still +4,000ms ahead + 100ms transit)
+    clock.advanceSeconds(15)
+    val phoneEpochAtPause = phoneEpochAtStart + 15_000L
+    engine.applyRemoteCommand(
+      startCommand.copy(
+        action = WatchTimerAction.PAUSE,
+        session = startCommand.session.copy(
+          updatedAtEpochMs = phoneEpochAtPause,
+          isRunning = false,
+          elapsedMs = 15_000L,
+        ),
+      ),
+    )
+    assertEquals(15_000L, engine.state.value!!.elapsedMs)
+
+    // Resume arrives with 1,500ms transit delay (rawSkew = +5,500ms, calibrated = +4,100ms -> +1,400ms)
+    val phoneEpochAtResume = phoneEpochAtStart + 20_000L
+    clock.epochMs = phoneEpochAtResume + 5_500L
+    engine.applyRemoteCommand(
+      startCommand.copy(
+        action = WatchTimerAction.START,
+        session = startCommand.session.copy(
+          updatedAtEpochMs = phoneEpochAtResume,
+          isRunning = true,
+          elapsedMs = 15_000L,
+        ),
+      ),
+    )
+    assertEquals(16_400L, engine.state.value!!.elapsedMs)
+
+    // Faster subsequent resume (50ms transit -> rawSkew = +4,050ms) tightens offset without going negative
+    val phoneEpochAtFastResume = phoneEpochAtStart + 25_000L
+    clock.epochMs = phoneEpochAtFastResume + 4_050L
+    engine.applyRemoteCommand(
+      startCommand.copy(
+        action = WatchTimerAction.START,
+        session = startCommand.session.copy(
+          updatedAtEpochMs = phoneEpochAtFastResume,
+          isRunning = true,
+          elapsedMs = 20_000L,
+        ),
+      ),
+    )
+    assertEquals(20_000L, engine.state.value!!.elapsedMs)
+  }
+
+  @Test
+  fun calibratesWatchBehindClockSkewAndCompensatesResumeDelay() {
+    // Watch clock is 3,000ms behind phone clock
+    val phoneEpochAtStart = 1_700_000_000_000L
+    val clock = FakeClock(realtimeMs = 10_000L, epochMs = phoneEpochAtStart - 2_900L) // +100ms transit
+    val engine = BrewTimerEngine(BrewHapticEngine(RecordingPerformer()), clock)
+
+    val startCommand = WatchCommandPayload(
+      schemaVersion = WATCH_CONTRACT_VERSION,
+      action = WatchTimerAction.START,
+      session = WatchSessionState(
+        schemaVersion = WATCH_CONTRACT_VERSION,
+        sessionId = "skew-behind-1",
+        origin = WatchCommandOrigin.PHONE,
+        updatedAtEpochMs = phoneEpochAtStart,
+        mode = WatchBrewMode.FREE_BREW,
+        isRunning = true,
+        isFinished = false,
+        elapsedMs = 0L,
+        recipe = sampleRecipe,
+      ),
+    )
+
+    engine.applyRemoteCommand(startCommand)
+    assertEquals(0L, engine.state.value!!.elapsedMs)
+
+    // Delayed resume (+2,000ms transit -> rawSkew = -1,000ms, calibrated = -2,900ms -> +1,900ms)
+    val phoneEpochAtResume = phoneEpochAtStart + 10_000L
+    clock.epochMs = phoneEpochAtResume - 1_000L
+    engine.applyRemoteCommand(
+      startCommand.copy(
+        action = WatchTimerAction.START,
+        session = startCommand.session.copy(
+          updatedAtEpochMs = phoneEpochAtResume,
+          isRunning = true,
+          elapsedMs = 10_000L,
+        ),
+      ),
+    )
+    assertEquals(11_900L, engine.state.value!!.elapsedMs)
+  }
+
+  @Test
+  fun repeatedFreshStartDoesNotOverwriteTighterClockSkewEstimate() {
+    val phoneEpochAtStart = 1_700_000_000_000L
+    val clock = FakeClock(realtimeMs = 10_000L, epochMs = phoneEpochAtStart + 4_050L) // +50ms transit
+    val engine = BrewTimerEngine(BrewHapticEngine(RecordingPerformer()), clock)
+
+    val startCommand = WatchCommandPayload(
+      schemaVersion = WATCH_CONTRACT_VERSION,
+      action = WatchTimerAction.START,
+      session = WatchSessionState(
+        schemaVersion = WATCH_CONTRACT_VERSION,
+        sessionId = "skew-repeat-start",
+        origin = WatchCommandOrigin.PHONE,
+        updatedAtEpochMs = phoneEpochAtStart,
+        mode = WatchBrewMode.FREE_BREW,
+        isRunning = true,
+        isFinished = false,
+        elapsedMs = 0L,
+        recipe = sampleRecipe,
+      ),
+    )
+    engine.applyRemoteCommand(startCommand)
+    assertEquals(0L, engine.state.value!!.elapsedMs)
+
+    // Slower duplicate fresh START (+800ms transit -> rawSkew = +4,800ms) must NOT loosen calibrated +4,050ms
+    val phoneEpochRepeat = phoneEpochAtStart + 1_000L
+    clock.epochMs = phoneEpochRepeat + 4_800L
+    engine.applyRemoteCommand(
+      startCommand.copy(session = startCommand.session.copy(updatedAtEpochMs = phoneEpochRepeat, elapsedMs = 0L)),
+    )
+    assertEquals(0L, engine.state.value!!.elapsedMs)
+
+    // Later resume at +1,050ms transit (rawSkew = +5,050ms) extrapolates against tighter +4,050ms -> +1,000ms
+    val phoneEpochResume = phoneEpochAtStart + 10_000L
+    clock.epochMs = phoneEpochResume + 5_050L
+    engine.applyRemoteCommand(
+      startCommand.copy(session = startCommand.session.copy(updatedAtEpochMs = phoneEpochResume, elapsedMs = 10_000L)),
+    )
+    assertEquals(11_000L, engine.state.value!!.elapsedMs)
+  }
+
+  @Test
+  fun delayedFreshStartTightensOnFasterSubsequentPacket() {
+    val phoneEpochAtStart = 1_700_000_000_000L
+    // Delayed fresh start arrives 3,000ms late with +4,000ms clock skew (rawSkew = +7,000ms)
+    val clock = FakeClock(realtimeMs = 10_000L, epochMs = phoneEpochAtStart + 7_000L)
+    val engine = BrewTimerEngine(BrewHapticEngine(RecordingPerformer()), clock)
+
+    val startCommand = WatchCommandPayload(
+      schemaVersion = WATCH_CONTRACT_VERSION,
+      action = WatchTimerAction.START,
+      session = WatchSessionState(
+        schemaVersion = WATCH_CONTRACT_VERSION,
+        sessionId = "skew-delayed-start",
+        origin = WatchCommandOrigin.PHONE,
+        updatedAtEpochMs = phoneEpochAtStart,
+        mode = WatchBrewMode.FREE_BREW,
+        isRunning = true,
+        isFinished = false,
+        elapsedMs = 0L,
+        recipe = sampleRecipe,
+      ),
+    )
+    engine.applyRemoteCommand(startCommand)
+    assertEquals(0L, engine.state.value!!.elapsedMs)
+
+    // Faster packet (+100ms transit -> rawSkew = +4,100ms) tightens calibration immediately
+    val phoneEpochFast = phoneEpochAtStart + 5_000L
+    clock.epochMs = phoneEpochFast + 4_100L
+    engine.applyRemoteCommand(
+      startCommand.copy(session = startCommand.session.copy(updatedAtEpochMs = phoneEpochFast, elapsedMs = 5_000L)),
+    )
+    assertEquals(5_000L, engine.state.value!!.elapsedMs)
+
+    // Subsequent delayed resume (+1,100ms transit -> rawSkew = +5,100ms) compensates +1,000ms against +4,100ms
+    val phoneEpochResume = phoneEpochAtStart + 10_000L
+    clock.epochMs = phoneEpochResume + 5_100L
+    engine.applyRemoteCommand(
+      startCommand.copy(session = startCommand.session.copy(updatedAtEpochMs = phoneEpochResume, elapsedMs = 10_000L)),
+    )
+    assertEquals(11_000L, engine.state.value!!.elapsedMs)
+  }
+
+  @Test
+  fun uncalibratedMidStageJoinPreservesWallClockExtrapolation() {
+    val clock = FakeClock(realtimeMs = 10_000L, epochMs = 1_700_000_033_000L)
+    val engine = BrewTimerEngine(BrewHapticEngine(RecordingPerformer()), clock)
+
+    engine.applyRemoteCommand(
+      WatchCommandPayload(
+        schemaVersion = WATCH_CONTRACT_VERSION,
+        action = WatchTimerAction.SYNC_STATE,
+        session = WatchSessionState(
+          schemaVersion = WATCH_CONTRACT_VERSION,
+          sessionId = "mid-stage-sync",
+          origin = WatchCommandOrigin.PHONE,
+          updatedAtEpochMs = 1_700_000_030_000L,
+          mode = WatchBrewMode.RECIPE,
+          isRunning = true,
+          isFinished = false,
+          elapsedMs = 30_000L,
+          recipe = sampleRecipe,
+        ),
+      ),
+    )
+
+    assertEquals(33_000L, engine.state.value!!.elapsedMs)
+  }
 }

@@ -94,10 +94,16 @@ fun PreBrewScreen(
           )
           Spacer(modifier = Modifier.height(4.dp))
           Text(
-            text = "${formatWatchWeight(recipe.coffeeDoseGrams, weightUnit)} -> ${formatWatchWeight(recipe.waterAmountGrams, weightUnit)}",
-            color = BrewLogWearColors.Accent,
-            style = BrewLogWearColors.TimerNumeralStyle.copy(fontSize = 16.sp),
-            maxLines = 1,
+            text = "${formatWatchWeight(recipe.coffeeDoseGrams, weightUnit)} dose • ${formatWatchWeight(recipe.waterAmountGrams, weightUnit)} water",
+            modifier = Modifier.padding(horizontal = 8.dp),
+            color = BrewLogWearColors.ForegroundSecondary,
+            style = BrewLogWearColors.TimerNumeralStyle.copy(
+              fontSize = 13.sp,
+              lineHeight = 16.sp,
+            ),
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
           )
         }
       }
@@ -204,7 +210,7 @@ fun PreBrewScreen(
                 )
                 Text(
                   text = formatTimerClock(stage.startSecond),
-                  color = BrewLogWearColors.ForegroundMuted,
+                  color = BrewLogWearColors.ForegroundSecondary,
                   style = BrewLogWearColors.TimerNumeralStyle.copy(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
