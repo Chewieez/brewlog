@@ -819,4 +819,54 @@ class WearScreensTest {
     composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Haptics: Off"))
     composeTestRule.onNodeWithText("Haptics: Off").assertIsDisplayed()
   }
+
+  @Test
+  @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
+  fun homeScreenScrollsBackToTopWhenActiveSessionEnds() {
+    val active = BrewTimerUiState(
+      sessionId = "active-1",
+      isPhoneLinkedSession = true,
+      mode = WatchBrewMode.FREE_BREW,
+      recipe = customRecipe.copy(id = "free", name = "Free Brew", totalTimeSeconds = 0, stages = emptyList()),
+      isRunning = true,
+      isFinished = false,
+      elapsedMs = 15_000L,
+      elapsedSeconds = 15,
+      remainingSeconds = 0,
+      currentStageIndex = 0,
+      currentStage = null,
+      nextStage = null,
+      stageProgress = 0f,
+      totalProgress = 0f,
+      splits = emptyList(),
+      weightUnit = WatchWeightUnit.METRIC,
+      temperatureUnit = WatchTempUnit.CELSIUS,
+    )
+    var activeSession by mutableStateOf<BrewTimerUiState?>(active)
+
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        HomeScreen(
+          customRecipes = listOf(customRecipe),
+          presetRecipes = listOf(presetRecipe),
+          weightUnit = WatchWeightUnit.METRIC,
+          activeSession = activeSession,
+          hapticsEnabled = true,
+          onOpenActiveBrew = {},
+          onStartFreeBrew = {},
+          onSelectRecipe = {},
+          onOpenSettings = {},
+        )
+      }
+    }
+
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Presets"))
+    composeTestRule.onNodeWithText("Presets").assertIsDisplayed()
+
+    composeTestRule.runOnUiThread { activeSession = null }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithText("BREWLOG").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Free Brew").assertIsDisplayed()
+  }
 }

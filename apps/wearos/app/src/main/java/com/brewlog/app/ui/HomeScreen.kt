@@ -17,6 +17,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +65,15 @@ fun HomeScreen(
 ) {
   val listState = rememberTransformingLazyColumnState()
   val transformationSpec = rememberTransformationSpec()
+  val hasSession = activeSession != null
+  var hadSession by rememberSaveable { mutableStateOf(hasSession) }
+
+  LaunchedEffect(hasSession) {
+    if (hadSession && !hasSession) {
+      listState.scrollToItem(0)
+    }
+    hadSession = hasSession
+  }
 
   ScreenScaffold(
     scrollState = listState,

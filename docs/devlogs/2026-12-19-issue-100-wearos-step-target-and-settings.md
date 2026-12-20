@@ -36,14 +36,14 @@ This change updates the Wear OS app to surface `{weight} by {MM:SS}` on both the
 
 - **Gradle Build & Unit Tests (`./apps/wearos/gradlew -p apps/wearos :app:assembleDebug :app:testDebugUnitTest`):**
   - `BUILD SUCCESSFUL`
-  - XML report totals: **46 tests, 0 failures, 0 errors, 0 skipped**:
+  - XML report totals: **47 tests, 0 failures, 0 errors, 0 skipped**:
     - `RecipeRepositoryTest`: 4/4
     - `PhoneSyncCoordinatorTest`: 10/10
     - `BrewHapticEngineTest`: 3/3 (including new `respectsInitialEnabledStateAndNotifiesPersistenceCallback`)
     - `WatchContractModelsTest`: 3/3
     - `BrewTimerForegroundServiceTest`: 3/3
     - `BrewTimerEngineTest`: 6/6
-    - `WearScreensTest`: 17/17 (covering Outfit `tnum` + `FontWeight.Normal` typography, `SettingsScreen` toggle, `HomeScreen` `Settings` row for On/Off, `resolveGuidedStepTargetSecond` / `formatGuidedStepWindow` / `resolveStageTimelineStatus`, ambient target separator luminance, `targetSecond = null` omission, `227dp` Guided Recipe dial + `Reset` -> `Current Step` -> `Stages` ordering & badge pairing, post-final-stage tail UI, and `192dp` paused `Next:` suppression + imperial `10.6 oz by 02:00` + ambient + blank instruction)
+    - `WearScreensTest`: 18/18 (covering Outfit `tnum` + `FontWeight.Normal` typography, `SettingsScreen` toggle, `HomeScreen` `Settings` row for On/Off and scroll-to-top after active session clears, `resolveGuidedStepTargetSecond` / `formatGuidedStepWindow` / `resolveStageTimelineStatus`, active/ambient target color assertions, `targetSecond = null` omission, `227dp` Guided Recipe dial + `Reset` -> `Current Step` -> `Stages` ordering & badge pairing, post-final-stage tail UI, and `192dp` paused `Next:` suppression + imperial `10.6 oz by 02:00` + ambient + blank instruction)
 - **Whole-Branch Code Review Fixes:**
   - Explicitly set `fontWeight = FontWeight.Normal` on `BrewLogWearTypography.numeralExtraLarge..numeralExtraSmall` (Wear M3 defaults were `550–580`).
   - Styled target numbers with `ForegroundMuted` (brighter than `AmbientAccent` `" by "` on `#000000`) and active target numbers with `ForegroundSecondary` (paired with `Accent` `" by "`).
@@ -53,3 +53,6 @@ This change updates the Wear OS app to surface `{weight} by {MM:SS}` on both the
   - Verified `HomeScreen` (`03:30 · 30g/500g` in Outfit, `Settings` / `Haptics: On`), `SettingsScreen` toggling `Haptics` Off -> returning to `HomeScreen` (`Haptics: Off`) -> restoring On, `PreBrewScreen` (`Ultimate V60`, `30g -> 500g`), `ActiveBrewScreen` Stage 1 running (`1/5 • Bloom`, `60g by 00:45`, `Next: Main Pour Phase 1 (60%)`), paused (`Resume` + `Finish` cleanly inside bezel), and below-the-fold `Reset` -> `Current Step` -> `Stages` (`1. Bloom` `Done`, `2. Main Pour Phase 1` `Now` + `300g`).
   - **Live-verification fix:** Caught long stage caption `2/5 • Main Pour Phase 1 (60%)` touching the subtle inner total-progress arc on round viewports; added `Modifier.padding(horizontal = if (compactViewport) 20.dp else 28.dp)` on `stageCaption`, `Modifier.padding(horizontal = if (compactViewport) 6.dp else 8.dp)` on `nextText`, and `Modifier.padding(horizontal = 16.dp)` on ambient `stageText`. Rebuilt, reinstalled, re-ran `WearScreensTest`, and re-verified Stage 2 (`01:00`, `2/5 • Main Pour Phase 1 ...`) clears the inner ring cleanly with margin on both sides.
   - Note: True `onEnterAmbient` AOD did not trigger from `KEYCODE_SLEEP` on this emulator (it held the dimmed interactive preview); `AmbientActiveBrewFace` layout and luminance hierarchy remain verified by Robolectric tests in `WearScreensTest`.
+- **Physical Watch Verification (`SM_L705U`, `192.168.68.91:39339`):**
+  - Signed with the matching mobile debug keystore (`apps/mobile/android/app/debug.keystore`, `SHA-256: fac61745...33b9c`) so Wearable DataLayer sync works bidirectionally with the phone app.
+  - Fixed `HomeScreen` scroll drift after stopping a phone-started timer by scrolling `TransformingLazyColumn` back to index `0` when an active session clears (`rememberSaveable` + `LaunchedEffect`), preserving browse scroll position when returning from `PreBrewScreen` or `SettingsScreen`.
