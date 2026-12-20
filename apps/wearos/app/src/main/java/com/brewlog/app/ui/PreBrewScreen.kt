@@ -210,7 +210,7 @@ fun PreBrewScreen(
                 )
                 Text(
                   text = formatTimerClock(stage.startSecond),
-                  color = BrewLogWearColors.ForegroundMuted,
+                  color = BrewLogWearColors.ForegroundSecondary,
                   style = BrewLogWearColors.TimerNumeralStyle.copy(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,

@@ -85,7 +85,7 @@ In `WatchBrewMode.RECIPE`:
 - **Target readout row (replaces `-> {weight}`):**
   - Render `{weight} by {MM:SS}` when `resolveGuidedStepTargetSecond(...)` returns a non-null timestamp, or `{weight}` alone if no target timestamp exists.
   - Format with an `AnnotatedString` (`buildTargetReadoutAnnotatedString`) where `{weight}` and `{MM:SS}` use `valueColor = BrewLogWearColors.ForegroundSecondary` (`FontWeight.SemiBold`) and `" by "` uses `separatorColor = BrewLogWearColors.Accent` (`FontWeight.Normal`), keeping tabular numerals (`tnum`).
-  - Font size: `12.5.sp` on `192dp`, `15.sp` on `227dp`+, `maxLines = 1`, `TextOverflow.Ellipsis` (safely fits worst-case imperial widths such as `10.6 oz by 01:15` inside the `153dp` inner bezel chord on `192dp`).
+  - Font size: `12.5.sp` on `192dp`, `15.sp` on `227dp`+, `maxLines = 1`, `TextOverflow.Ellipsis` (fits worst-case imperial widths such as `10.6 oz by 01:15` inside the `151dp` inner total-progress arc diameter on `192dp`).
 - **Secondary line (`Next:` / instruction):**
   - Always reserved and displayed when non-blank (`12.dp` on `192dp`, `13.dp` on `227dp`+), including when paused on `192dp`, so there is no blank band or vertical button shift between running and paused states.
   - Shows `state.nextStage?.let { "Next: ${it.name}" } ?: state.currentStage?.instruction ?: ""`.

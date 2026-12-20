@@ -6,8 +6,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -1091,5 +1094,146 @@ class WearScreensTest {
     composeTestRule.waitForIdle()
     val pauseTop = composeTestRule.onNodeWithText("Pause").fetchSemanticsNode().boundsInRoot.top
     assertEquals("Expected Pause/Resume vertical position to stay fixed on 227dp", resumeTop, pauseTop, 0.5f)
+  }
+
+  @Test
+  @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
+  fun activeBrewScreenPrimaryButtonPositionDoesNotShiftBetweenStartAndPauseOn192dp() {
+    var isRunning by mutableStateOf(false)
+    var elapsedMs by mutableStateOf(0L)
+    val baseState = BrewTimerUiState(
+      sessionId = "recipe-start-stable-192",
+      isPhoneLinkedSession = false,
+      mode = WatchBrewMode.RECIPE,
+      recipe = customRecipe,
+      isRunning = false,
+      isFinished = false,
+      elapsedMs = 0L,
+      elapsedSeconds = 0,
+      remainingSeconds = 180,
+      currentStageIndex = 0,
+      currentStage = customRecipe.stages[0],
+      nextStage = customRecipe.stages[1],
+      stageProgress = 0f,
+      totalProgress = 0f,
+      splits = emptyList(),
+      weightUnit = WatchWeightUnit.METRIC,
+      temperatureUnit = WatchTempUnit.CELSIUS,
+    )
+
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        ActiveBrewScreen(
+          state = baseState.copy(
+            isRunning = isRunning,
+            elapsedMs = elapsedMs,
+            elapsedSeconds = (elapsedMs / 1000L).toInt(),
+          ),
+          isAmbient = false,
+          onPauseResume = {
+            if (!isRunning) {
+              isRunning = true
+              elapsedMs = 1_000L
+            } else {
+              isRunning = false
+            }
+          },
+          onReset = {},
+          onSplit = {},
+          onFinish = {},
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    // Advance once so initial TransformingLazyColumn frame scaling settles, then compare Start <-> Pause.
+    composeTestRule.onNodeWithText("Start").performClick()
+    composeTestRule.waitForIdle()
+    val pauseTop = composeTestRule.onNodeWithText("Pause").fetchSemanticsNode().boundsInRoot.top
+
+    composeTestRule.runOnUiThread {
+      isRunning = false
+      elapsedMs = 0L
+    }
+    composeTestRule.waitForIdle()
+    val startTop = composeTestRule.onNodeWithText("Start").fetchSemanticsNode().boundsInRoot.top
+    assertEquals("Expected Start/Pause vertical position to stay fixed on 192dp", pauseTop, startTop, 0.5f)
+  }
+
+  @Test
+  @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
+  fun activeBrewScreenButtonsStayFixedBetweenSplitAndFinishInFreeBrewOn192dp() {
+    var isRunning by mutableStateOf(true)
+    val state = BrewTimerUiState(
+      sessionId = "free-stable-192",
+      isPhoneLinkedSession = false,
+      mode = WatchBrewMode.FREE_BREW,
+      recipe = customRecipe.copy(id = "free", name = "Free Brew", totalTimeSeconds = 0, stages = emptyList()),
+      isRunning = true,
+      isFinished = false,
+      elapsedMs = 15_000L,
+      elapsedSeconds = 15,
+      remainingSeconds = 0,
+      currentStageIndex = 0,
+      currentStage = null,
+      nextStage = null,
+      stageProgress = 0f,
+      totalProgress = 0f,
+      splits = emptyList(),
+      weightUnit = WatchWeightUnit.METRIC,
+      temperatureUnit = WatchTempUnit.CELSIUS,
+    )
+
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        ActiveBrewScreen(
+          state = state.copy(isRunning = isRunning),
+          isAmbient = false,
+          onPauseResume = { isRunning = !isRunning },
+          onReset = {},
+          onSplit = {},
+          onFinish = {},
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("Pause").performClick()
+    composeTestRule.waitForIdle()
+    val resumeTop = composeTestRule.onNodeWithText("Resume").fetchSemanticsNode().boundsInRoot.top
+    val finishTop = composeTestRule.onNodeWithText("Finish").fetchSemanticsNode().boundsInRoot.top
+
+    composeTestRule.onNodeWithText("Resume").performClick()
+    composeTestRule.waitForIdle()
+    val pauseTop = composeTestRule.onNodeWithText("Pause").fetchSemanticsNode().boundsInRoot.top
+    val splitTop = composeTestRule.onNodeWithText("Split").fetchSemanticsNode().boundsInRoot.top
+
+    assertEquals("Expected Free Brew Pause/Resume vertical position to stay fixed on 192dp", resumeTop, pauseTop, 0.5f)
+    assertEquals("Expected Free Brew Split/Finish vertical position to stay fixed on 192dp", finishTop, splitTop, 0.5f)
+  }
+
+  @Test
+  @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
+  fun preBrewScreenStageStartTimeUsesForegroundSecondaryContrast() {
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        PreBrewScreen(
+          recipe = customRecipe,
+          weightUnit = WatchWeightUnit.METRIC,
+          temperatureUnit = WatchTempUnit.CELSIUS,
+          onStartBrew = {},
+        )
+      }
+    }
+
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("00:45"))
+    val style = composeTestRule.onNodeWithText("00:45")
+      .fetchSemanticsNode()
+      .let { node ->
+        val results = mutableListOf<TextLayoutResult>()
+        node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+        results.firstOrNull()
+      }
+    assertEquals(BrewLogWearColors.ForegroundSecondary, style?.layoutInput?.style?.color)
   }
 }
