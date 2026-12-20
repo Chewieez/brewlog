@@ -783,16 +783,16 @@ class WearScreensTest {
     val weightOnly = buildTargetReadoutAnnotatedString(
       weightText = "300g",
       targetSecond = null,
-      primaryColor = BrewLogWearColors.ForegroundSecondary,
-      mutedColor = BrewLogWearColors.Accent,
+      valueColor = BrewLogWearColors.ForegroundSecondary,
+      separatorColor = BrewLogWearColors.Accent,
     )
     assertEquals("300g", weightOnly.text)
 
     val active = buildTargetReadoutAnnotatedString(
       weightText = "300g",
       targetSecond = 75,
-      primaryColor = BrewLogWearColors.ForegroundSecondary,
-      mutedColor = BrewLogWearColors.Accent,
+      valueColor = BrewLogWearColors.ForegroundSecondary,
+      separatorColor = BrewLogWearColors.Accent,
     )
     assertEquals("300g by 01:15", active.text)
     assertEquals(BrewLogWearColors.ForegroundSecondary, active.spanStyles[0].item.color)
@@ -921,5 +921,77 @@ class WearScreensTest {
 
     composeTestRule.onNodeWithText("BREWLOG").assertIsDisplayed()
     composeTestRule.onNodeWithText("Free Brew").assertIsDisplayed()
+  }
+
+  @Test
+  @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
+  fun homeScreenPreservesScrollPositionWhenSessionIsUnchanged() {
+    var hapticsEnabled by mutableStateOf(true)
+
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        HomeScreen(
+          customRecipes = listOf(customRecipe),
+          presetRecipes = listOf(presetRecipe),
+          weightUnit = WatchWeightUnit.METRIC,
+          activeSession = null,
+          hapticsEnabled = hapticsEnabled,
+          onOpenActiveBrew = {},
+          onStartFreeBrew = {},
+          onSelectRecipe = {},
+          onOpenSettings = {},
+        )
+      }
+    }
+
+    composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Presets"))
+    composeTestRule.onNodeWithText("Presets").assertIsDisplayed()
+
+    composeTestRule.runOnUiThread { hapticsEnabled = false }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithText("Presets").assertIsDisplayed()
+  }
+
+  @Test
+  @Config(sdk = [34], qualifiers = "w192dp-h192dp-round")
+  fun activeBrewScreenOmitsWhitespaceOnlyInstructionOnDial() {
+    val whitespaceStage = customRecipe.stages[1].copy(instruction = "   ")
+    val recipe = customRecipe.copy(stages = listOf(customRecipe.stages[0], whitespaceStage))
+    val state = BrewTimerUiState(
+      sessionId = "recipe-whitespace-192",
+      isPhoneLinkedSession = false,
+      mode = WatchBrewMode.RECIPE,
+      recipe = recipe,
+      isRunning = true,
+      isFinished = false,
+      elapsedMs = 60_000L,
+      elapsedSeconds = 60,
+      remainingSeconds = 120,
+      currentStageIndex = 1,
+      currentStage = whitespaceStage,
+      nextStage = null,
+      stageProgress = 0.2f,
+      totalProgress = 0.33f,
+      splits = emptyList(),
+      weightUnit = WatchWeightUnit.METRIC,
+      temperatureUnit = WatchTempUnit.CELSIUS,
+    )
+
+    composeTestRule.setContent {
+      BrewLogWearTheme {
+        ActiveBrewScreen(
+          state = state,
+          isAmbient = false,
+          onPauseResume = {},
+          onReset = {},
+          onSplit = {},
+          onFinish = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithText("   ").assertDoesNotExist()
+    composeTestRule.onNodeWithText("300g by 02:00").assertIsDisplayed()
   }
 }

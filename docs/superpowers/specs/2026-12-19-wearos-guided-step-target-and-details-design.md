@@ -2,7 +2,7 @@
 
 **Issue:** [#100 — ui(wearos): show step target timestamp and step details during Guided Recipe brew](https://github.com/Chewieez/brewlog/issues/100)  
 **Date:** 2026-12-19  
-**Status:** Draft (pending approval)
+**Status:** Approved & Implemented (PR #101)
 
 ---
 
@@ -24,7 +24,7 @@ Brewers pouring with one hand need to glance at their wrist and immediately answ
 - Move the global `Haptics` toggle out of `ActiveBrewScreen` into a dedicated Watch `SettingsScreen` reachable from the bottom of `HomeScreen`, persisted across launches.
 - Below the dial fold in Guided Recipe mode, render `Reset` first, followed by a **Current Step** detail card and a **Stages** timeline with distinct **past / active / upcoming** states.
 - Align Wear OS numeral typography with the web and mobile apps by switching `TimerNumeralStyle` and typography `numeral*` styles from `JetBrainsMonoFontFamily` to `OutfitFontFamily` (Regular `400` with `fontFeatureSettings = "tnum"`).
-- Replace the `->` prefix on active brew water targets with clean phrasing (`{weight} by {MM:SS}` on Guided Recipe active and ambient dials; `PreBrewScreen`'s `18g -> 300g` dose-to-water summary remains unchanged).
+- Replace the `->` prefix on water targets with clean phrasing (`{weight} by {MM:SS}` on Guided Recipe active and ambient dials; `30g dose • 500g water` in neutral `ForegroundSecondary` on `PreBrewScreen`, removing all `->` UI strings across Wear OS).
 
 ### Non-Goals
 - Changing timer counting direction (count-up remains the source of truth across web, mobile, and watch).
@@ -70,13 +70,13 @@ Brewers pouring with one hand need to glance at their wrist and immediately answ
 - Update `BrewLogWearTypography` (`numeralExtraLarge` through `numeralExtraSmall`) from `JetBrainsMonoFontFamily` to `OutfitFontFamily` with `fontFeatureSettings = "tnum"` so all Wear OS screens (`HomeScreen`, `PreBrewScreen`, `ActiveBrewScreen`, `BrewCompleteScreen`) stay consistent.
 
 ### 2. Target Timestamp Calculation (`ActiveBrewScreen.kt`)
-Add a pure internal helper `resolveGuidedStepTargetSecond(stage: WatchStage?, recipe: WatchRecipe, elapsedSeconds: Int): Int?`:
+Add a pure internal helper `resolveGuidedStepTargetSecond(stage: WatchStage?, recipe: WatchRecipe, elapsedSeconds: Int, nextStage: WatchStage? = null): Int?`:
 - When `stage != null` and `stage.durationSeconds > 0`:
   - `stageEnd = stage.startSecond + stage.durationSeconds`
-  - If `elapsedSeconds >= stageEnd` and `recipe.totalTimeSeconds > stageEnd` (e.g., final stage finishes before total extraction time, such as `preset-aeropress-inverted` ending stage 4 at `02:10` with `totalTimeSeconds = 150`), return `recipe.totalTimeSeconds`.
+  - If `elapsedSeconds >= stageEnd`: return `nextStage.startSecond` when `nextStage != null && nextStage.startSecond > stageEnd` (inter-stage gap), or `recipe.totalTimeSeconds` when `nextStage == null && recipe.totalTimeSeconds > stageEnd` (final-stage tail, such as `preset-aeropress-inverted` ending stage 4 at `02:10` with `totalTimeSeconds = 150`).
   - Otherwise return `stageEnd`.
 - When `stage == null` or `stage.durationSeconds <= 0`:
-  - Return `recipe.totalTimeSeconds.takeIf { it > 0 }`.
+  - Return `nextStage?.startSecond?.takeIf { it > 0 } ?: recipe.totalTimeSeconds.takeIf { it > 0 }`.
 
 ### 3. Dial Hero (`ActiveBrewScreen.kt` — `active_dial_hero`)
 In `WatchBrewMode.RECIPE`:
@@ -84,7 +84,7 @@ In `WatchBrewMode.RECIPE`:
 - **Count-up clock:** `formatTimerClock(displaySeconds)` in `TimerNumeralStyle` (`Outfit` Regular `400`, `tnum`), `32.sp` on `compactViewport` (`<210dp`) and `40.sp` on `227dp`+.
 - **Target readout row (replaces `-> {weight}`):**
   - Render `{weight} by {MM:SS}` when `resolveGuidedStepTargetSecond(...)` returns a non-null timestamp, or `{weight}` alone if no target timestamp exists.
-  - Format with an `AnnotatedString` (or inline `Text`) where `{weight}` and `{MM:SS}` use `BrewLogWearColors.Accent` (`FontWeight.SemiBold`) and `" by "` uses `BrewLogWearColors.ForegroundSecondary` (`FontWeight.Normal`), keeping tabular numerals (`tnum`).
+  - Format with an `AnnotatedString` (`buildTargetReadoutAnnotatedString`) where `{weight}` and `{MM:SS}` use `valueColor = BrewLogWearColors.ForegroundSecondary` (`FontWeight.SemiBold`) and `" by "` uses `separatorColor = BrewLogWearColors.Accent` (`FontWeight.Normal`), keeping tabular numerals (`tnum`).
   - Font size: `13.5.sp` on `192dp`, `15.sp` on `227dp`+, `maxLines = 1`, `TextOverflow.Ellipsis` (safely fits worst-case imperial widths such as `10.6 oz by 01:15` inside the `153dp` inner bezel chord on `192dp`).
 - **Secondary line (`Next:` / instruction):**
   - Kept on `227dp`+ and when `192dp` is running or at `00:00`, hidden only on `192dp` when paused (`!state.isRunning && state.elapsedMs > 0L`) so `Resume` + `Finish` fit cleanly without sacrificing the `{weight} by {MM:SS}` target row.
@@ -95,7 +95,7 @@ In `WatchBrewMode.RECIPE`:
 - In `WatchBrewMode.RECIPE`:
   - Stage name (`ForegroundSecondary`, `12.sp`, `maxLines = 1`).
   - Count-up clock (`42.sp`, `TimerNumeralStyle` with `Outfit` Regular `400` + `tnum`, `Foreground`).
-  - Target readout: `{weight} by {MM:SS}` (`13.sp` on `<210dp` / `14.sp` default, `AmbientAccent` for weight & timestamp, `ForegroundMuted` for `" by "`), high contrast on `#000000` `AmbientCanvas`.
+  - Target readout: `{weight} by {MM:SS}` (`13.sp` on `<210dp` / `14.sp` default, `valueColor = ForegroundSecondary` (`8.33:1` on `#000000`) for weight & timestamp, `separatorColor = AmbientAccent` (`#B87042`, `5.43:1` on `#000000`) for `" by "`).
 
 ### 5. Below the Fold in `ActiveBrewScreen.kt`
 Render below-the-fold items inside `TransformingLazyColumn` in this order (with `Haptics` removed from `ActiveBrewScreen`):
@@ -105,17 +105,17 @@ Render below-the-fold items inside `TransformingLazyColumn` in this order (with 
      - `ListSubHeader` with `"Current Step"` (`Accent`, `12.sp`, `SemiBold`).
      - `TransformingSurfaceBox` (`PanelElevated`, full `1.dp` border in `Accent.copy(alpha = 0.7f)`—full border, never one-sided):
        - Header row: `"{index + 1}. {stage.name}"` (`Foreground`, `SemiBold`, `13.sp`, wraps up to 2 lines) + target water weight (`Accent`, `SemiBold`, `tnum`, `13.sp`).
-       - Timing row: `"{MM:SS} - {MM:SS} ({duration}s)"` using `stage.startSecond` and `stageEnd = stage.startSecond + stage.durationSeconds` (`ForegroundSecondary`, `tnum`, `11.5.sp`). When `targetSecond > stageEnd` during a post-final-stage tail (my call, matching the dial), append `" · Finish by {MM:SS}"` using `targetSecond` (`recipe.totalTimeSeconds`).
+       - Timing row: `"{MM:SS} - {MM:SS} ({duration}s)"` using `stage.startSecond` and `stageEnd = stage.startSecond + stage.durationSeconds` (`ForegroundSecondary`, `tnum`, `11.5.sp`). When `targetSecond > stageEnd`, append `" · Next at {MM:SS}"` for inter-stage gaps or `" · Finish by {MM:SS}"` during a post-final-stage tail.
        - Instruction body (when `stage.instruction.isNotBlank()`): full `stage.instruction` (`ForegroundSecondary`, `12.sp`, multi-line, no truncation).
    - **`Stages` subheader + stage timeline items** (shown when `state.recipe.stages.isNotEmpty()`):
      - `ListSubHeader` with `"Stages (${state.currentStageIndex + 1}/${state.recipe.stages.size})"`.
-     - `itemsIndexed(state.recipe.stages, key = { _, stage -> stage.id })`:
+     - `itemsIndexed(state.recipe.stages, key = { _, stage -> "stage_${stage.id}" })`:
        - Derive `StageTimelineStatus` (my call, matching mobile `StageTimeline.tsx` so `Stages` never disagrees with `Current Step` during a post-stage tail):
          - `PAST`: `state.isFinished || index < state.currentStageIndex`
          - `ACTIVE`: `!state.isFinished && index == state.currentStageIndex`
          - `UPCOMING`: `index > state.currentStageIndex`
        - Visual differentiation (text + status label + container/border, never color alone):
-         - **PAST:** `Panel` container, `PanelBorder`, muted text (`ForegroundMuted`), status badge `"Done"` (`StatusSuccess`), start-to-end window `00:00 - 00:45`, water weight muted.
+         - **PAST:** `Panel` container, `PanelBorder`, `ForegroundSecondary` text (`7.22:1` on `Panel`), status badge `"Done"` (`StatusSuccess`), start-to-end window `00:00 - 00:45`.
          - **ACTIVE:** `PanelElevated` container, `Accent` `1.dp` full border, stage title in `Accent` (`SemiBold`), status badge `"Now"` (`Accent`), window + duration, water weight in `Accent`.
          - **UPCOMING:** `Panel` container, `PanelBorder`, stage title in `Foreground`, secondary window + water weight in `ForegroundSecondary`.
 3. **Free Brew mode (`WatchBrewMode.FREE_BREW`):**

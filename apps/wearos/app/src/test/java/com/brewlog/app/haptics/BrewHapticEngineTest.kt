@@ -72,7 +72,9 @@ class BrewHapticEngineTest {
 
     engine.setEnabled(true)
     engine.emit(HapticCue.TAP)
+    engine.setEnabled(true) // redundant call should not notify persistence callback
     engine.setEnabled(false)
+    engine.setEnabled(false) // redundant call should not notify persistence callback
     engine.emit(HapticCue.COUNTDOWN_TICK)
 
     assertEquals(listOf(true, false), changes)

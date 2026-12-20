@@ -34,11 +34,6 @@ object BrewLogWearColors {
     Font(R.font.outfit_bold, FontWeight.Bold),
   )
 
-  val JetBrainsMonoFontFamily = FontFamily(
-    Font(R.font.jetbrains_mono_medium, FontWeight.Medium),
-    Font(R.font.jetbrains_mono_bold, FontWeight.Bold),
-  )
-
   val TimerNumeralStyle = TextStyle(
     fontFamily = OutfitFontFamily,
     fontFeatureSettings = "tnum",

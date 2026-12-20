@@ -65,14 +65,14 @@ fun HomeScreen(
 ) {
   val listState = rememberTransformingLazyColumnState()
   val transformationSpec = rememberTransformationSpec()
-  val hasSession = activeSession != null
-  var hadSession by rememberSaveable { mutableStateOf(hasSession) }
+  val hasActiveSession = activeSession != null && !activeSession.isFinished
+  var hadActiveSession by rememberSaveable { mutableStateOf(hasActiveSession) }
 
-  LaunchedEffect(hasSession) {
-    if (hadSession && !hasSession) {
+  LaunchedEffect(hasActiveSession) {
+    if (hadActiveSession && !hasActiveSession) {
       listState.scrollToItem(0)
     }
-    hadSession = hasSession
+    hadActiveSession = hasActiveSession
   }
 
   ScreenScaffold(

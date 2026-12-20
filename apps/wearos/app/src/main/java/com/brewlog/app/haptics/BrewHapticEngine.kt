@@ -101,6 +101,7 @@ class BrewHapticEngine(
   val isEnabled: StateFlow<Boolean> = _isEnabled.asStateFlow()
 
   fun setEnabled(enabled: Boolean) {
+    if (_isEnabled.value == enabled) return
     _isEnabled.value = enabled
     onEnabledChanged(enabled)
   }

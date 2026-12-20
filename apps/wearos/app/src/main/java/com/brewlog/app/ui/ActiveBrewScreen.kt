@@ -184,8 +184,8 @@ fun ActiveBrewScreen(
                 text = buildTargetReadoutAnnotatedString(
                   weightText = formatWatchWeight(targetGrams, state.weightUnit),
                   targetSecond = targetSecond,
-                  primaryColor = BrewLogWearColors.ForegroundSecondary,
-                  mutedColor = BrewLogWearColors.Accent,
+                  valueColor = BrewLogWearColors.ForegroundSecondary,
+                  separatorColor = BrewLogWearColors.Accent,
                 ),
                 style = BrewLogWearColors.TimerNumeralStyle.copy(
                   fontSize = if (compactViewport) 13.5.sp else 15.sp,
@@ -799,17 +799,17 @@ internal fun formatGuidedStepWindow(
 internal fun buildTargetReadoutAnnotatedString(
   weightText: String,
   targetSecond: Int?,
-  primaryColor: Color,
-  mutedColor: Color,
+  valueColor: Color,
+  separatorColor: Color,
 ): AnnotatedString = buildAnnotatedString {
-  withStyle(SpanStyle(color = primaryColor, fontWeight = FontWeight.SemiBold)) {
+  withStyle(SpanStyle(color = valueColor, fontWeight = FontWeight.SemiBold)) {
     append(weightText)
   }
   if (targetSecond != null) {
-    withStyle(SpanStyle(color = mutedColor, fontWeight = FontWeight.Normal)) {
+    withStyle(SpanStyle(color = separatorColor, fontWeight = FontWeight.Normal)) {
       append(" by ")
     }
-    withStyle(SpanStyle(color = primaryColor, fontWeight = FontWeight.SemiBold)) {
+    withStyle(SpanStyle(color = valueColor, fontWeight = FontWeight.SemiBold)) {
       append(formatTimerClock(targetSecond))
     }
   }
@@ -1055,8 +1055,8 @@ private fun AmbientActiveBrewFace(
           text = buildTargetReadoutAnnotatedString(
             weightText = formatWatchWeight(targetGrams, state.weightUnit),
             targetSecond = targetSecond,
-            primaryColor = BrewLogWearColors.ForegroundSecondary,
-            mutedColor = BrewLogWearColors.AmbientAccent,
+            valueColor = BrewLogWearColors.ForegroundSecondary,
+            separatorColor = BrewLogWearColors.AmbientAccent,
           ),
           style = BrewLogWearColors.TimerNumeralStyle.copy(
             fontSize = if (compactViewport) 13.sp else 14.sp,
