@@ -1,12 +1,14 @@
 package com.brewlog.app.service
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
 import androidx.compose.ui.graphics.toArgb
 import androidx.test.core.app.ApplicationProvider
+import androidx.wear.ongoing.OngoingActivity
 import com.brewlog.app.BrewLogWearApplication
 import com.brewlog.app.R
 import com.brewlog.app.model.WATCH_CONTRACT_VERSION
@@ -116,25 +118,94 @@ class BrewTimerForegroundServiceTest {
   }
 
   @Test
-  fun ongoingNotificationUsesBrewLogAccentColorAndOngoingIcon() {
+  fun ongoingNotificationUsesBrewLogAccentColorAndPlatformStaticIcon() {
     val context = ApplicationProvider.getApplicationContext<BrewLogWearApplication>()
-    context.timerEngine.startStandalone(context.recipeRepository.freeBrewRecipe, WatchBrewMode.FREE_BREW)
+    assertEquals(
+      R.drawable.ic_brewlog_ongoing,
+      BrewTimerForegroundService.ongoingStaticIconResId("samsung"),
+    )
+    assertEquals(
+      R.drawable.ic_brewlog_ongoing,
+      BrewTimerForegroundService.ongoingStaticIconResId("Samsung"),
+    )
+    assertEquals(
+      R.drawable.ic_brewlog_status,
+      BrewTimerForegroundService.ongoingStaticIconResId("Google"),
+    )
 
+    context.timerEngine.startStandalone(context.recipeRepository.freeBrewRecipe, WatchBrewMode.FREE_BREW)
     val controller = Robolectric.buildService(
       BrewTimerForegroundService::class.java,
       Intent(context, BrewTimerForegroundService::class.java).apply {
         action = BrewTimerForegroundService.ACTION_START_OR_SYNC
       },
     )
-    val service = controller.create().startCommand(0, 0).get()
-    val notification = shadowOf(service).lastForegroundNotification
-    assertEquals(BrewLogWearColors.Accent.toArgb(), notification.color)
-    assertEquals(R.drawable.ic_brewlog_status, notification.smallIcon.resId)
-    assertTrue(notification.extras.containsKey("android.wearable.ongoingactivities.EXTENSIONS"))
+    try {
+      val service = controller.create().startCommand(0, 0).get()
+      val notification = shadowOf(service).lastForegroundNotification
+      assertEquals(BrewLogWearColors.Accent.toArgb(), notification.color)
+      assertEquals(R.drawable.ic_brewlog_status, notification.smallIcon.resId)
 
-    // Clean up wake lock and timer state
-    context.timerEngine.pause()
-    controller.startCommand(0, 0)
-    context.timerEngine.clearWatchSessionLocal()
+      val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      // Robolectric's startForeground does not populate activeNotifications, so publish it here for recovery.
+      nm.notify(BrewTimerForegroundService.NOTIFICATION_ID_ONGOING, notification)
+      val ongoingActivity = OngoingActivity.recoverOngoingActivity(context) {
+        it.notificationId == BrewTimerForegroundService.NOTIFICATION_ID_ONGOING
+      }
+      assertTrue(ongoingActivity != null)
+      assertEquals(
+        BrewTimerForegroundService.ongoingStaticIconResId(),
+        ongoingActivity!!.staticIcon.resId,
+      )
+    } finally {
+      (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+        .cancel(BrewTimerForegroundService.NOTIFICATION_ID_ONGOING)
+      context.timerEngine.pause()
+      controller.startCommand(0, 0)
+      controller.destroy()
+      context.timerEngine.clearWatchSessionLocal()
+    }
+  }
+
+  @Test
+  fun syncNotificationsRemainUntinted() {
+    val context = ApplicationProvider.getApplicationContext<BrewLogWearApplication>()
+    shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+    BrewTimerForegroundService.postPhoneSyncNotification(context, "Ultimate V60")
+    assertEquals(
+      Notification.COLOR_DEFAULT,
+      shadowOf(nm).getNotification(BrewTimerForegroundService.NOTIFICATION_ID_SYNC).color,
+    )
+
+    val pendingJson = WatchContractJson.encodeCommandPayload(
+      WatchCommandPayload(
+        schemaVersion = WATCH_CONTRACT_VERSION,
+        action = WatchTimerAction.START,
+        session = WatchSessionState(
+          schemaVersion = WATCH_CONTRACT_VERSION,
+          sessionId = "phone-untinted-1",
+          origin = WatchCommandOrigin.PHONE,
+          updatedAtEpochMs = 1_700_000_000_000L,
+          mode = WatchBrewMode.RECIPE,
+          isRunning = true,
+          isFinished = false,
+          elapsedMs = 0L,
+          recipe = context.recipeRepository.freeBrewRecipe,
+        ),
+      )
+    )
+    BrewTimerForegroundService.postSwitchConflictNotification(
+      context = context,
+      recipeName = "Ultimate V60",
+      pendingCommandJson = pendingJson,
+    )
+    assertEquals(
+      Notification.COLOR_DEFAULT,
+      shadowOf(nm).getNotification(BrewTimerForegroundService.NOTIFICATION_ID_SYNC).color,
+    )
+
+    BrewTimerForegroundService.cancelSyncNotification(context)
   }
 }

@@ -321,7 +321,7 @@ class BrewTimerForegroundService : Service() {
         .build()
 
       val ongoingActivity = OngoingActivity.Builder(context, NOTIFICATION_ID_ONGOING, builder)
-        .setStaticIcon(R.drawable.ic_brewlog_ongoing)
+        .setStaticIcon(ongoingStaticIconResId())
         .setTouchIntent(touchIntent)
         .setTitle(state.recipe.name)
         .setStatus(status)
@@ -329,6 +329,14 @@ class BrewTimerForegroundService : Service() {
       ongoingActivity.apply(context)
 
       return builder.build()
+    }
+
+    internal fun ongoingStaticIconResId(manufacturer: String = Build.MANUFACTURER): Int {
+      return if (manufacturer.equals("samsung", ignoreCase = true)) {
+        R.drawable.ic_brewlog_ongoing
+      } else {
+        R.drawable.ic_brewlog_status
+      }
     }
 
     private fun buildOpenActiveBrewIntent(context: Context): Intent {
