@@ -13,6 +13,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -21,6 +22,7 @@ import androidx.wear.ongoing.Status
 import com.brewlog.app.BrewLogWearApplication
 import com.brewlog.app.R
 import com.brewlog.app.model.formatTimerClock
+import com.brewlog.app.theme.BrewLogWearColors
 import com.brewlog.app.timer.BrewTimerUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -303,6 +305,7 @@ class BrewTimerForegroundService : Service() {
 
       val builder = NotificationCompat.Builder(context, CHANNEL_TIMER)
         .setSmallIcon(R.drawable.ic_brewlog_status)
+        .setColor(BrewLogWearColors.Accent.toArgb())
         .setContentTitle(state.recipe.name)
         .setContentText(contentText)
         .setOngoing(true)
@@ -318,7 +321,7 @@ class BrewTimerForegroundService : Service() {
         .build()
 
       val ongoingActivity = OngoingActivity.Builder(context, NOTIFICATION_ID_ONGOING, builder)
-        .setStaticIcon(R.drawable.ic_brewlog_status)
+        .setStaticIcon(ongoingStaticIconResId())
         .setTouchIntent(touchIntent)
         .setTitle(state.recipe.name)
         .setStatus(status)
@@ -326,6 +329,14 @@ class BrewTimerForegroundService : Service() {
       ongoingActivity.apply(context)
 
       return builder.build()
+    }
+
+    internal fun ongoingStaticIconResId(manufacturer: String = Build.MANUFACTURER): Int {
+      return if (manufacturer.equals("samsung", ignoreCase = true)) {
+        R.drawable.ic_brewlog_ongoing
+      } else {
+        R.drawable.ic_brewlog_status
+      }
     }
 
     private fun buildOpenActiveBrewIntent(context: Context): Intent {
