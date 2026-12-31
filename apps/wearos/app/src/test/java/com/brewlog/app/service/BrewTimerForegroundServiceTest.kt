@@ -5,8 +5,10 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
+import androidx.compose.ui.graphics.toArgb
 import androidx.test.core.app.ApplicationProvider
 import com.brewlog.app.BrewLogWearApplication
+import com.brewlog.app.R
 import com.brewlog.app.model.WATCH_CONTRACT_VERSION
 import com.brewlog.app.model.WatchBrewMode
 import com.brewlog.app.model.WatchCommandOrigin
@@ -14,6 +16,7 @@ import com.brewlog.app.model.WatchCommandPayload
 import com.brewlog.app.model.WatchContractJson
 import com.brewlog.app.model.WatchSessionState
 import com.brewlog.app.model.WatchTimerAction
+import com.brewlog.app.theme.BrewLogWearColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -110,5 +113,28 @@ class BrewTimerForegroundServiceTest {
 
     BrewTimerForegroundService.cancelSyncNotification(context)
     assertTrue(shadowOf(nm).getNotification(BrewTimerForegroundService.NOTIFICATION_ID_SYNC) == null)
+  }
+
+  @Test
+  fun ongoingNotificationUsesBrewLogAccentColorAndOngoingIcon() {
+    val context = ApplicationProvider.getApplicationContext<BrewLogWearApplication>()
+    context.timerEngine.startStandalone(context.recipeRepository.freeBrewRecipe, WatchBrewMode.FREE_BREW)
+
+    val controller = Robolectric.buildService(
+      BrewTimerForegroundService::class.java,
+      Intent(context, BrewTimerForegroundService::class.java).apply {
+        action = BrewTimerForegroundService.ACTION_START_OR_SYNC
+      },
+    )
+    val service = controller.create().startCommand(0, 0).get()
+    val notification = shadowOf(service).lastForegroundNotification
+    assertEquals(BrewLogWearColors.Accent.toArgb(), notification.color)
+    assertEquals(R.drawable.ic_brewlog_status, notification.smallIcon.resId)
+    assertTrue(notification.extras.containsKey("android.wearable.ongoingactivities.EXTENSIONS"))
+
+    // Clean up wake lock and timer state
+    context.timerEngine.pause()
+    controller.startCommand(0, 0)
+    context.timerEngine.clearWatchSessionLocal()
   }
 }
