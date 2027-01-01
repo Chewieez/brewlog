@@ -4,7 +4,8 @@
 --   1. Prevents authenticated users from inserting/updating/deleting rows in
 --      public.recipes with is_preset = TRUE (or modifying stages of presets).
 --   2. Pins SET search_path = '' on trigger functions to eliminate mutable
---      search_path warnings in Supabase Security Advisor.
+--      search_path warnings in Supabase Security Advisor, and revokes EXECUTE
+--      from PUBLIC/anon/authenticated on SECURITY DEFINER handle_new_user().
 --   3. Scopes user-owned RLS policies to `TO authenticated` and wraps
 --      auth.uid() in `(SELECT auth.uid())` so it is evaluated once per query.
 --
@@ -31,6 +32,8 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.set_user_settings_updated_at()
 RETURNS TRIGGER

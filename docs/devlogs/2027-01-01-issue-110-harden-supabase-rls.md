@@ -15,7 +15,7 @@ A read-only Supabase security audit of `brewlog` surfaced three findings across 
 ## Deliverables
 
 - **`packages/supabase/migrations/007_harden_rls_and_functions.sql`**:
-  - **Trigger functions**: Redefines `public.handle_new_user()` and `public.set_user_settings_updated_at()` via `CREATE OR REPLACE FUNCTION` with `SET search_path = ''`, qualifying `public.profiles`, `pg_catalog.split_part(...)`, and `pg_catalog.now()`. Existing trigger bindings (`on_auth_user_created` and `tr_user_settings_updated_at`) are preserved.
+  - **Trigger functions**: Redefines `public.handle_new_user()` and `public.set_user_settings_updated_at()` via `CREATE OR REPLACE FUNCTION` with `SET search_path = ''`, qualifying `public.profiles`, `pg_catalog.split_part(...)`, and `pg_catalog.now()`. Revokes `EXECUTE` on `public.handle_new_user()` from `PUBLIC`, `anon`, and `authenticated` to resolve Supabase Security Advisor lints `0028` and `0029`. Existing trigger bindings (`on_auth_user_created` and `tr_user_settings_updated_at`) are preserved.
   - **`public.profiles` & `public.user_settings`**: Scopes `SELECT`, `UPDATE` (with explicit `USING` and `WITH CHECK`), and `INSERT` (with `WITH CHECK`) policies `TO authenticated` using `(SELECT auth.uid())`. No `DELETE` policies are added (matching `001` and `005`; `ON DELETE CASCADE` handles account deletion).
   - **`public.equipment`, `public.beans`, `public.tasting_logs`**: Scopes `FOR ALL TO authenticated` policies with both `USING` and `WITH CHECK` enforcing `(SELECT auth.uid()) = user_id`.
   - **`public.recipes`**: Keeps `FOR SELECT` without a `TO` restriction so global presets (`is_preset = TRUE`) remain readable without requiring `authenticated` (`anon` resolves `auth.uid()` to `NULL`). Splits writes into `FOR INSERT`, `FOR UPDATE`, and `FOR DELETE` policies `TO authenticated`, each requiring `(SELECT auth.uid()) = user_id AND is_preset = FALSE` (both `USING` and `WITH CHECK` on `UPDATE`).
@@ -47,11 +47,12 @@ A read-only Supabase security audit of `brewlog` surfaced three findings across 
     - `@brewlog/web`: 31/32 files (335/336 tests) passed on initial parallel run (`ReviewsView.test.tsx:160` timed out at 5000ms under CPU contention); re-running `src/features/reviews/ReviewsView.test.tsx` isolated passed 28/28 tests (`12.22s`).
   - `npm run test:e2e`: 19/19 Playwright tests passed (`35.3s`).
   - SQL syntax/execution against a live PostgreSQL instance could not be run locally (`psql`, `supabase`, and `docker` are not installed in this environment).
-- **Manual rollout checklist (Issue #110, not yet executed in this environment)**:
-  1. Run pre-check against production before applying migration:
-     ```sql
-     SELECT id, user_id, name FROM public.recipes
-     WHERE is_preset = TRUE AND user_id IS NOT NULL;
-     ```
-  2. Apply `packages/supabase/migrations/007_harden_rls_and_functions.sql` and re-check Supabase Security & Performance Advisors.
-  3. Verify Netlify `VITE_SUPABASE_ANON_KEY` is the publishable/anon key and review Supabase Auth Redirect URLs and sign-up settings.
+- **Live Supabase rollout & Advisor results (2027-01-01)**:
+  1. Pre-check query returned 0 rows.
+  2. Initial `007_harden_rls_and_functions.sql` executed successfully in Supabase SQL Editor.
+  3. **Performance Advisor**: 0 errors, 0 warnings (11 info suggestions only) — confirming `(SELECT auth.uid())` initplan caching and split `recipe_stages` write policies resolved `auth_rls_initplan` and `multiple_permissive_policies`.
+  4. **Security Advisor**: 0 errors; `function_search_path_mutable` warnings cleared. Remaining warnings:
+     - `0028`/`0029` on `public.handle_new_user()` — addressed by adding `REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;` to `007` (run this statement manually in Supabase SQL Editor to clear on the already-migrated project).
+     - `0028`/`0029` on `public.rls_auto_enable()` — project-level function not defined in this repo; inspect via `pg_get_functiondef` and revoke `EXECUTE` if it is an event trigger.
+     - `auth_leaked_password_protection` — dashboard Auth setting (depends on Supabase plan).
+  5. **Still pending**: verify Netlify `VITE_SUPABASE_ANON_KEY` is the publishable/anon key and review Supabase Auth Redirect URLs and sign-up settings.
