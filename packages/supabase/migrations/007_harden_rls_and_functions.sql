@@ -13,6 +13,8 @@
 --   SELECT id, user_id, name FROM public.recipes
 --   WHERE is_preset = TRUE AND user_id IS NOT NULL;
 
+BEGIN;
+
 -- 1. Pin search_path on trigger functions
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER
@@ -192,3 +194,5 @@ CREATE POLICY "Users can update own settings" ON public.user_settings
 CREATE POLICY "Users can insert own settings" ON public.user_settings
   FOR INSERT TO authenticated
   WITH CHECK ((SELECT auth.uid()) = user_id);
+
+COMMIT;
